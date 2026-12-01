@@ -1,7 +1,7 @@
 {% extends 'admin_panel/base_admin.html' %}
 {% load static %}
 
-{% block page_title %}Configuración de tu Mini-Página{% endblock %}
+{% block page_title %}Configuración de tu Vitrina{% endblock %}
 
 {% block extra_css %}
 <style>
@@ -28,8 +28,8 @@
 {% block content %}
 <div class="row mb-4">
     <div class="col-md-12">
-        <h4><i class="bi bi-gear"></i> Configuración de tu Mini-Página</h4>
-        <p class="text-muted">Personaliza la información, imágenes y colores de tu mini-página</p>
+        <h4><i class="bi bi-gear"></i> Configuración de tu Vitrina</h4>
+        <p class="text-muted">Personaliza la información, imágenes y colores de tu vitrina</p>
     </div>
 </div>
 
@@ -184,7 +184,7 @@
                     </div>
 
                     <hr class="my-4">
-                    <h6 class="mb-3"><i class="bi bi-toggle-on"></i> Estado de tu Mini-Página</h6>
+                    <h6 class="mb-3"><i class="bi bi-toggle-on"></i> Estado de tu Vitrina</h6>
 
                     <div class="mb-3">
                         <div class="form-check form-switch">
@@ -213,7 +213,7 @@
         <div class="tab-pane fade" id="personalizacion" role="tabpanel">
             <div class="card shadow-sm border-0">
                 <div class="card-body">
-                    <h5 class="card-title mb-4">Personaliza tu Mini-Página</h5>
+                    <h5 class="card-title mb-4">Personaliza tu Vitrina</h5>
 
                     <div class="row">
                         <div class="col-lg-8 order-2 order-lg-1">
@@ -527,10 +527,10 @@
         <div class="tab-pane fade" id="compartir" role="tabpanel">
             <div class="card shadow-sm border-0">
                 <div class="card-body">
-                    <h5 class="card-title mb-4">Comparte tu Mini-Página</h5>
+                    <h5 class="card-title mb-4">Comparte tu Vitrina</h5>
 
                     <div class="mb-3">
-                        <label class="form-label">URL de tu Mini-Página</label>
+                        <label class="form-label">Enlace de tu vitrina</label>
                         <div class="input-group">
                             <input type="text" class="form-control" value="{{ request.scheme }}://{{ request.get_host }}/{{ negocio.slug }}/" readonly>
                             <button class="btn btn-outline-secondary" type="button" onclick="copiarURL()">

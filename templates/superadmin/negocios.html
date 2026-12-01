@@ -150,7 +150,7 @@
                     </td>
                     <td data-etiqueta="Registro">{{ negocio.fecha_creacion|date:"j/m/Y" }}</td>
                     <td class="sa-acciones text-nowrap">
-                        <a href="/{{ negocio.slug }}/" target="_blank" rel="noopener" class="btn btn-sm btn-outline-secondary" title="Ver minipágina"><i class="bi bi-globe"></i></a>
+                        <a href="/{{ negocio.slug }}/" target="_blank" rel="noopener" class="btn btn-sm btn-outline-secondary" title="Ver vitrina"><i class="bi bi-globe"></i></a>
                         <a href="/{{ negocio.slug }}/admin/" class="btn btn-sm btn-outline-primary" title="Abrir su panel (soporte)"><i class="bi bi-life-preserver"></i> Panel</a>
                         {% if negocio.whatsapp_dueno %}
                         <a href="{{ negocio.whatsapp_dueno }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-success" title="WhatsApp al dueño"><i class="bi bi-whatsapp"></i></a>

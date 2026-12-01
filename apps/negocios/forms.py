@@ -254,7 +254,7 @@ class ConfiguracionNegocioForm(TipoPersonalizadoMixin, ImagenesAjustadasMixin, f
             'porcentaje_abono': 'Porcentaje del servicio que se requiere como abono',
             'monto_abono_fijo': 'O define un monto fijo en lugar del porcentaje',
             'clabe': 'Vuelve a escribir el número de cuenta para confirmar que esté correcto',
-            'esta_activo': 'Si está desactivado, tu mini-página no será visible',
+            'esta_activo': 'Si está desactivado, tu vitrina no será visible',
             'acepta_reservas_online': 'Si está desactivado, no se podrán hacer reservas desde la web',
         }
 
@@ -459,14 +459,14 @@ class ServicioForm(forms.ModelForm):
         }
 
         help_texts = {
-            'nombre': 'Nombre del servicio que aparecerá en la mini-página',
+            'nombre': 'Nombre del servicio que aparecerá en tu vitrina',
             'descripcion': 'Descripción detallada del servicio',
             'precio': 'Precio del servicio en tu moneda local',
             'duracion_minutos': 'Duración aproximada del servicio (5-360 minutos / máx. 6 horas)',
             'frecuencia_dias': 'Cada cuántos días se recomienda repetir este servicio (opcional)',
             'imagen': 'Imagen que representa el servicio (opcional, 800x600 px recomendado)',
             'orden': 'Número para ordenar los servicios (menor número aparece primero)',
-            'esta_activo': 'Si está desactivado, el servicio no será visible en la mini-página',
+            'esta_activo': 'Si está desactivado, el servicio no será visible en tu vitrina',
             'requiere_contacto_directo': 'Marcar si este servicio requiere contactar directamente para coordinar (ej: servicios a domicilio). Los clientes serán redirigidos a WhatsApp/llamada en lugar de agendar directamente.',
             'guia_observaciones': 'Aparece como ayuda al escribir las observaciones de la atención (opcional)',
             'pedir_observaciones': 'El campo de observaciones aparece destacado al completar la cita, para que no se olvide. No es obligatorio.',
