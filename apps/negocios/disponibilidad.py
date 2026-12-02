@@ -100,6 +100,36 @@ def _franja(fecha, franja):
     )]
 
 
+def citas_en_almuerzo(negocio, especialista=None, dias=180):
+    """
+    Citas próximas que quedaron dentro de una hora de almuerzo (por ejemplo,
+    porque el almuerzo se configuró después de agendarlas). No se mueven:
+    sirven para avisarle al dueño, que decide si las reprograma.
+    """
+    from apps.citas.models import Cita
+
+    ahora = timezone.now()
+    citas = Cita.objects.filter(
+        negocio=negocio, estado__in=ESTADOS_QUE_OCUPAN,
+        fecha_hora__gte=ahora, fecha_hora__lt=ahora + timedelta(days=dias),
+    ).select_related('cliente', 'especialista__negocio').order_by('fecha_hora')
+    if especialista is not None:
+        citas = citas.filter(especialista=especialista)
+
+    franjas = {}  # (especialista, día de la semana) -> almuerzo
+    en_almuerzo = []
+    for cita in citas:
+        fecha = timezone.localtime(cita.fecha_hora).date()
+        clave = (cita.especialista_id, fecha.weekday())
+        if clave not in franjas:
+            franjas[clave] = (descanso_especialista(cita.especialista, fecha) if cita.especialista
+                              else descanso_del_dia(negocio, fecha))
+        fin = cita.fecha_hora + timedelta(minutes=cita.duracion_minutos)
+        if any(_se_traslapan(cita.fecha_hora, fin, desde, hasta) for desde, hasta in _franja(fecha, franjas[clave])):
+            en_almuerzo.append(cita)
+    return en_almuerzo
+
+
 def _se_traslapan(inicio_a, fin_a, inicio_b, fin_b):
     return inicio_a < fin_b and inicio_b < fin_a
 

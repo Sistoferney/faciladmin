@@ -191,3 +191,56 @@ class CitaForzadaTests(_Base):
         resp = self._agendar('', forzar='1', hora_libre='07:00', especialista=laura.id)
         self.assertEqual(resp.status_code, 302)
         self.assertEqual(Cita.objects.get().especialista, laura)
+
+
+class AvisoCitasEnAlmuerzoTests(_Base):
+    """Al configurar el almuerzo, el dueño se entera de las citas que ya estaban en esa franja"""
+
+    def setUp(self):
+        super().setUp()
+        self.cliente = Cliente.objects.create(negocio=self.negocio, nombre='Ana Gómez', telefono='3001111111')
+
+    def _cita(self, hhmm, **extra):
+        return Cita.objects.create(
+            negocio=self.negocio, cliente=self.cliente, servicio=self.servicio,
+            fecha_hora=self._dt(hhmm), duracion_minutos=60, **{'estado': 'confirmada', **extra}
+        )
+
+    def _guardar_almuerzo(self):
+        datos = {k: v for k, v in ConfiguracionNegocioForm(instance=self.negocio).initial.items()
+                 if v not in (None, '') and k not in ('logo', 'imagen_portada', 'qr_pago')}
+        datos.update({'horario_apertura': '09:00', 'horario_cierre': '15:00',
+                      'almuerzo_desde': '12:00', 'almuerzo_hasta': '13:00'})
+        datos.update({f'almuerzo_dia_{n}': 'on' for n in range(7)})
+        return self.client.post(reverse('public:admin_configuracion', args=[self.negocio.slug]), datos, follow=True)
+
+    def test_avisa_las_citas_que_quedaron_en_el_almuerzo(self):
+        cita = self._cita('11:30')  # 11:30 - 12:30: pisa el almuerzo
+        self._cita('09:00')         # no lo pisa
+        resp = self._guardar_almuerzo()
+        self.assertContains(resp, '1 cita quedó en la hora de almuerzo')
+        self.assertContains(resp, 'Ana Gómez')
+        self.assertContains(resp, f'?fecha={self.fecha.isoformat()}')
+        # La cita no se mueve ni se cancela
+        cita.refresh_from_db()
+        self.assertEqual((cita.estado, cita.fecha_hora), ('confirmada', self._dt('11:30')))
+
+    def test_sin_citas_en_el_almuerzo_no_hay_aviso(self):
+        self._cita('09:00')
+        self.assertNotContains(self._guardar_almuerzo(), 'en la hora de almuerzo.')
+
+    def test_canceladas_y_pasadas_no_cuentan(self):
+        self._cita('12:00', estado='cancelada')
+        self.assertNotContains(self._guardar_almuerzo(), 'en la hora de almuerzo.')
+
+    def test_avisa_al_guardar_el_almuerzo_de_un_especialista(self):
+        laura = Especialista.objects.create(negocio=self.negocio, nombre='Laura', usa_horario_negocio=False)
+        Especialista.objects.create(negocio=self.negocio, nombre='Sofía')
+        self._cita('13:00', especialista=laura)
+        datos = {'nombre': 'Laura', 'cargo': 'Estilista', 'orden': 0, 'esta_activo': 'on',
+                 'almuerzo_desde': '13:00', 'almuerzo_hasta': '14:00'}
+        for n in range(7):
+            datos.update({f'dia_{n}_trabaja': '1', f'dia_{n}_desde': '09:00', f'dia_{n}_hasta': '18:00'})
+        resp = self.client.post(reverse('public:especialista_editar', args=[self.negocio.slug, laura.id]), datos, follow=True)
+        self.assertContains(resp, '1 cita quedó en la hora de almuerzo')
+        self.assertContains(resp, 'con Laura')

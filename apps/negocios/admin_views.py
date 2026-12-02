@@ -541,6 +541,38 @@ def abonos_admin(request, slug):
     return render(request, 'admin_panel/abonos.html', context)
 
 
+MAX_CITAS_EN_AVISO = 5
+
+
+def _avisar_citas_en_almuerzo(request, negocio, especialista=None):
+    """Si quedaron citas dentro de la hora de almuerzo, se lo dice al dueño (no las mueve)"""
+    from django.utils.formats import date_format
+    from django.utils.html import format_html, format_html_join
+    from .disponibilidad import citas_en_almuerzo
+
+    citas = citas_en_almuerzo(negocio, especialista)
+    if not citas:
+        return
+    url_agenda = reverse('public:admin_agenda', args=[negocio.slug])
+    lista = format_html_join('', '<li>{} · {}{} · <a href="{}?fecha={}">Ver en la agenda</a></li>', (
+        (
+            date_format(timezone.localtime(cita.fecha_hora), 'D j M, H:i'),
+            cita.cliente.nombre,
+            f' con {cita.especialista.nombre}' if cita.especialista else '',
+            url_agenda,
+            timezone.localtime(cita.fecha_hora).date().isoformat(),
+        )
+        for cita in citas[:MAX_CITAS_EN_AVISO]
+    ))
+    mas = len(citas) - MAX_CITAS_EN_AVISO
+    messages.warning(request, format_html(
+        '<strong>{} {} en la hora de almuerzo.</strong> No se movieron: '
+        'si quieres, reprográmalas o deja que se atiendan así.<ul class="mb-0 mt-2">{}</ul>{}',
+        len(citas), 'cita quedó' if len(citas) == 1 else 'citas quedaron', lista,
+        format_html('<div class="mt-1">y {} más.</div>', mas) if mas > 0 else '',
+    ))
+
+
 @admin_required
 def configuracion_admin(request, slug):
     """
@@ -555,6 +587,7 @@ def configuracion_admin(request, slug):
         if form.is_valid():
             form.save()
             messages.success(request, '¡Configuración actualizada exitosamente!')
+            _avisar_citas_en_almuerzo(request, negocio)
             return redirect('public:admin_configuracion', slug=slug)
         else:
             messages.error(request, 'Por favor corrige los errores en el formulario.')
@@ -1678,6 +1711,7 @@ def _formulario_especialista(request, negocio, especialista=None):
                                       'descanso_fin': franja[1] if franja and trabaja else None},
                         )
                 messages.success(request, f'Especialista "{nuevo.nombre}" guardado.')
+                _avisar_citas_en_almuerzo(request, negocio, nuevo)
                 return redirect('public:admin_especialistas', slug=negocio.slug)
         for error in errores_horario:
             messages.error(request, error)
