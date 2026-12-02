@@ -228,23 +228,6 @@ def agenda_admin(request, slug):
             'es_hoy': dia == timezone.now().date()
         })
 
-    # Generar bloques de tiempo de 30 minutos
-    hora_inicio = negocio.horario_apertura or time(8, 0)
-    hora_fin = negocio.horario_cierre or time(20, 0)
-
-    bloques_tiempo = []
-    hora_actual = datetime.combine(fecha_referencia, hora_inicio)
-    # Extender 2 horas después del cierre para mostrar citas que se extienden
-    hora_final = datetime.combine(fecha_referencia, hora_fin) + timedelta(hours=2)
-
-    while hora_actual < hora_final:
-        bloques_tiempo.append({
-            'hora': hora_actual.time(),
-            'hora_str': hora_actual.strftime('%H:%M'),
-            'fuera_de_horario': hora_actual.time() >= hora_fin  # Marcar slots fuera de horario
-        })
-        hora_actual += timedelta(minutes=30)
-
     # Obtener todas las citas de la semana
     fecha_inicio_semana = datetime.combine(inicio_semana, time.min)
     fecha_fin_semana = datetime.combine(inicio_semana + timedelta(days=6), time.max)
@@ -264,6 +247,32 @@ def agenda_admin(request, slug):
     especialista_filtro = next((e for e in especialistas if str(e.id) == filtro), None) if varios_especialistas else None
     if especialista_filtro:
         citas_semana = citas_semana.filter(Q(especialista=especialista_filtro) | Q(especialista__isnull=True))
+
+    # Bloques de 30 minutos: el horario del negocio (y 2 horas después del
+    # cierre), ampliado si hay citas por fuera (las que el dueño agenda en
+    # horario extra) para que siempre se vean
+    def _media_hora(momento):
+        return momento.replace(minute=momento.minute - momento.minute % 30, second=0, microsecond=0)
+
+    hora_inicio = negocio.horario_apertura or time(8, 0)
+    hora_fin = negocio.horario_cierre or time(20, 0)
+    hora_actual = datetime.combine(fecha_referencia, hora_inicio)
+    hora_final = datetime.combine(fecha_referencia, hora_fin) + timedelta(hours=2)
+    for cita in citas_semana:
+        inicio_cita = datetime.combine(fecha_referencia, _media_hora(timezone.localtime(cita.fecha_hora)).time())
+        hora_actual = min(hora_actual, inicio_cita)
+        hora_final = max(hora_final, inicio_cita + timedelta(minutes=cita.duracion_minutos))
+    hora_final = min(hora_final, datetime.combine(fecha_referencia, time(23, 59)))
+
+    bloques_tiempo = []
+    while hora_actual < hora_final:
+        bloques_tiempo.append({
+            'hora': hora_actual.time(),
+            'hora_str': hora_actual.strftime('%H:%M'),
+            # Fuera del horario general (se ve distinto, pero el dueño puede agendar)
+            'fuera_de_horario': hora_actual.time() >= hora_fin or hora_actual.time() < hora_inicio,
+        })
+        hora_actual += timedelta(minutes=30)
 
     # Obtener bloqueos de la semana
     bloqueos_semana = BloqueoAgenda.objects.filter(
@@ -286,9 +295,12 @@ def agenda_admin(request, slug):
         # Convertir a zona horaria local (America/Bogota)
         fecha_hora_local = timezone.localtime(cita.fecha_hora)
 
-        # Calcular cuántos slots de 30 minutos ocupa esta cita
+        # Calcular cuántos slots de 30 minutos ocupa esta cita (desde el
+        # bloque donde empieza: una cita de las 7:15 va en el de las 7:00)
         duracion_minutos = cita.duracion_minutos
-        num_slots = (duracion_minutos + 29) // 30  # Redondear hacia arriba
+        inicio_slot = _media_hora(fecha_hora_local)
+        minutos_en_bloque = (fecha_hora_local - inicio_slot).seconds // 60
+        num_slots = (minutos_en_bloque + duracion_minutos + 29) // 30  # Redondear hacia arriba
 
         # Datos serializables de la cita
         cita_data = {
@@ -312,7 +324,7 @@ def agenda_admin(request, slug):
 
         # Marcar todos los slots que ocupa esta cita
         for i in range(num_slots):
-            slot_tiempo = fecha_hora_local + timedelta(minutes=i * 30)
+            slot_tiempo = inicio_slot + timedelta(minutes=i * 30)
             dia_key = slot_tiempo.date().isoformat()
             hora_key = slot_tiempo.strftime('%H:%M')
             celda_key = f"{dia_key}_{hora_key}"
@@ -373,6 +385,22 @@ def agenda_admin(request, slug):
                         calendario_grid[celda_key]['bloqueos'].append(bloqueo_data)
 
             dia_actual += timedelta(days=1)
+
+    # Hora de almuerzo de cada día
+    from .disponibilidad import descanso_del_dia, descanso_especialista
+    for dia in dias_semana:
+        franja = (descanso_especialista(especialista_filtro, dia['fecha']) if especialista_filtro
+                  else descanso_del_dia(negocio, dia['fecha']))
+        if not franja:
+            continue
+        desde = datetime.combine(dia['fecha'], franja[0])
+        hasta = datetime.combine(dia['fecha'], franja[1])
+        for bloque in bloques_tiempo:
+            bloque_dt = datetime.combine(dia['fecha'], bloque['hora'])
+            if bloque_dt < hasta and bloque_dt + timedelta(minutes=30) > desde:
+                celda_key = f"{dia['fecha'].isoformat()}_{bloque['hora_str']}"
+                calendario_grid.setdefault(celda_key, {'citas': [], 'bloqueado': False, 'bloqueos': []})
+                calendario_grid[celda_key]['descanso'] = True
 
     # Estadísticas de la semana
     stats = {
@@ -1349,11 +1377,18 @@ def cita_nueva(request, slug):
     espacio libre de la agenda. Si el teléfono no es de un cliente, se crea.
     La cita queda confirmada; si el servicio lleva anticipo, el dueño decide
     si pedirlo.
+
+    Con "forzar", el dueño la agenda a la hora que escriba aunque se cruce con
+    otra cita, un bloqueo, el almuerzo o sea fuera del horario (algo que el
+    cliente nunca puede hacer desde la vitrina).
     """
     from datetime import datetime
     from django.db import transaction
     from apps.authentication.telefonos import normalizar_telefono
-    from .disponibilidad import especialistas_para, resolver_especialista, tiene_varios_especialistas
+    from .disponibilidad import (
+        elegir_especialista, especialistas_activos, especialistas_para, resolver_especialista,
+        tiene_varios_especialistas,
+    )
 
     negocio = get_object_or_404(Negocio, slug=slug)
     servicios = Servicio.objects.filter(negocio=negocio, esta_activo=True).order_by('orden', 'nombre')
@@ -1368,6 +1403,8 @@ def cita_nueva(request, slug):
         'notas': datos.get('notas', '').strip(),
         'pedir_abono': datos.get('pedir_abono') == '1',
         'especialista': datos.get('especialista', ''),
+        'forzar': datos.get('forzar') == '1',
+        'hora_libre': datos.get('hora_libre', ''),
     }
     varios = tiene_varios_especialistas(negocio)
 
@@ -1396,8 +1433,9 @@ def cita_nueva(request, slug):
     servicio = servicios.filter(id=form['servicio']).first() if form['servicio'].isdigit() else None
     if not servicio:
         return mostrar('Selecciona un servicio.')
+    hora = form['hora_libre'] if form['forzar'] else form['hora']
     try:
-        fecha_hora = timezone.make_aware(datetime.strptime(f"{form['fecha']} {form['hora']}", '%Y-%m-%d %H:%M'))
+        fecha_hora = timezone.make_aware(datetime.strptime(f"{form['fecha']} {hora}", '%Y-%m-%d %H:%M'))
     except ValueError:
         return mostrar('Selecciona la fecha y la hora.')
 
@@ -1405,9 +1443,26 @@ def cita_nueva(request, slug):
         # Mismo bloqueo que la reserva web: nadie más toma ese horario a la vez
         Negocio.objects.select_for_update().get(pk=negocio.pk)
 
-        disponible, especialista = resolver_especialista(negocio, fecha_hora, servicio, form['especialista'])
-        if not disponible:
-            return mostrar('Ese horario ya no está disponible para este servicio. Elige otra hora.')
+        if form['forzar']:
+            if fecha_hora <= timezone.now():
+                return mostrar('Esa hora ya pasó. Escribe una hora futura.')
+            if varios:
+                elegido = form['especialista']
+                especialista = next(
+                    (e for e in especialistas_para(negocio, servicio) if str(e.id) == elegido), None
+                ) if elegido.isdigit() else elegir_especialista(negocio, fecha_hora, servicio.duracion_minutos, servicio)
+                if especialista is None:
+                    return mostrar('A esa hora nadie está libre: elige con quién va la cita.')
+            else:
+                activos = especialistas_activos(negocio)
+                especialista = activos[0] if len(activos) == 1 else None
+        else:
+            disponible, especialista = resolver_especialista(negocio, fecha_hora, servicio, form['especialista'])
+            if not disponible:
+                return mostrar(
+                    'Ese horario ya no está disponible para este servicio. Elige otra hora, '
+                    'o activa "Agendar aunque se cruce o esté fuera de horario".'
+                )
 
         cliente = Cliente.buscar_por_telefono(negocio, telefono)
         if cliente is None:
@@ -1551,6 +1606,42 @@ def _validar_horario(filas):
     return errores, horario
 
 
+def _almuerzo_especialista(especialista, datos=None):
+    """La franja de almuerzo del horario propio ('HH:MM', 'HH:MM'): lo enviado o lo guardado"""
+    if datos is not None:
+        return datos.get('almuerzo_desde', '').strip(), datos.get('almuerzo_hasta', '').strip()
+    if especialista and especialista.pk:
+        for horario in especialista.horarios.all():
+            if horario.descanso:
+                return tuple(h.strftime('%H:%M') for h in horario.descanso)
+    return '', ''
+
+
+def _validar_almuerzo(almuerzo, horario):
+    """
+    Valida la franja de almuerzo contra los días que trabaja.
+    Retorna (errores, (desde, hasta) o None si no tiene almuerzo).
+    """
+    from datetime import datetime
+    desde_txt, hasta_txt = almuerzo
+    if not desde_txt and not hasta_txt:
+        return [], None
+    try:
+        desde = datetime.strptime(desde_txt, '%H:%M').time()
+        hasta = datetime.strptime(hasta_txt, '%H:%M').time()
+    except ValueError:
+        return ['Almuerzo: escribe desde y hasta qué hora, o deja las dos vacías.'], None
+    if hasta <= desde:
+        return ['Almuerzo: la hora final debe ser después de la inicial.'], None
+    from .forms import DIAS
+    nombres = dict(DIAS)
+    fuera = [nombres[numero] for numero, trabaja, inicio, fin in horario
+             if trabaja and (desde < inicio or hasta > fin)]
+    if fuera:
+        return [f"Almuerzo: queda fuera del horario del {', '.join(fuera)}."], None
+    return [], (desde, hasta)
+
+
 def _formulario_especialista(request, negocio, especialista=None):
     from datetime import time
     from django.db import transaction
@@ -1560,11 +1651,14 @@ def _formulario_especialista(request, negocio, especialista=None):
     if request.method == 'POST':
         form = EspecialistaForm(request.POST, request.FILES, instance=especialista, negocio=negocio)
         filas = _dias_horario(negocio, especialista, request.POST)
-        errores_horario, horario = [], []
+        almuerzo = _almuerzo_especialista(especialista, request.POST)
+        errores_horario, horario, franja = [], [], None
         if not request.POST.get('usa_horario_negocio'):
             errores_horario, horario = _validar_horario(filas)
             if not errores_horario and not any(trabaja for _, trabaja, _, _ in horario):
                 errores_horario.append('Marca al menos un día de trabajo.')
+            if not errores_horario:
+                errores_horario, franja = _validar_almuerzo(almuerzo, horario)
 
         if form.is_valid() and not errores_horario:
             nuevo = form.save(commit=False)
@@ -1579,7 +1673,9 @@ def _formulario_especialista(request, negocio, especialista=None):
                         HorarioEspecialista.objects.update_or_create(
                             especialista=nuevo, dia_semana=numero,
                             defaults={'esta_abierto': trabaja, 'hora_apertura': desde or time(9, 0),
-                                      'hora_cierre': hasta or time(18, 0)},
+                                      'hora_cierre': hasta or time(18, 0),
+                                      'descanso_inicio': franja[0] if franja and trabaja else None,
+                                      'descanso_fin': franja[1] if franja and trabaja else None},
                         )
                 messages.success(request, f'Especialista "{nuevo.nombre}" guardado.')
                 return redirect('public:admin_especialistas', slug=negocio.slug)
@@ -1588,6 +1684,7 @@ def _formulario_especialista(request, negocio, especialista=None):
     else:
         form = EspecialistaForm(instance=especialista, negocio=negocio)
         filas = _dias_horario(negocio, especialista)
+        almuerzo = _almuerzo_especialista(especialista)
 
     return render(request, 'admin_panel/especialista_form.html', {
         'negocio': negocio,
@@ -1595,6 +1692,7 @@ def _formulario_especialista(request, negocio, especialista=None):
         'form': form,
         'especialista': especialista,
         'dias': filas,
+        'almuerzo': almuerzo,
     })
 
 

@@ -49,6 +49,12 @@ def horario_del_dia(negocio, fecha):
     )
 
 
+def descanso_del_dia(negocio, fecha):
+    """(desde, hasta) del almuerzo del negocio ese día, o None"""
+    config_dia = negocio.configuraciones_horario.filter(dia_semana=fecha.weekday()).first()
+    return config_dia.descanso if config_dia else None
+
+
 def especialistas_activos(negocio):
     return list(negocio.especialistas.filter(esta_activo=True).select_related('negocio').prefetch_related('servicios', 'horarios'))
 
@@ -71,6 +77,27 @@ def horario_especialista(especialista, fecha):
         if horario.dia_semana == fecha.weekday():
             return (horario.hora_apertura, horario.hora_cierre) if horario.esta_abierto else None
     return None  # horario propio sin ese día: no trabaja
+
+
+def descanso_especialista(especialista, fecha):
+    """(desde, hasta) del almuerzo del especialista ese día, o None"""
+    if especialista.usa_horario_negocio:
+        return descanso_del_dia(especialista.negocio, fecha)
+    for horario in especialista.horarios.all():
+        if horario.dia_semana == fecha.weekday():
+            return horario.descanso
+    return None
+
+
+def _franja(fecha, franja):
+    """El almuerzo como un tramo ocupado más (aware), o nada"""
+    if not franja:
+        return []
+    desde, hasta = franja
+    return [(
+        timezone.make_aware(datetime.combine(fecha, desde)),
+        timezone.make_aware(datetime.combine(fecha, hasta)),
+    )]
 
 
 def _se_traslapan(inicio_a, fin_a, inicio_b, fin_b):
@@ -157,7 +184,7 @@ def horarios_disponibles(negocio, fecha, duracion_minutos, excluir_cita_id=None,
     Un horario está disponible si:
     - Es futuro
     - La cita empieza y termina dentro del horario de atención
-    - No se cruza con otra cita activa ni con un bloqueo de agenda
+    - No se cruza con otra cita activa, un bloqueo de agenda ni el almuerzo
 
     Con varios especialistas: las horas de `especialista`, o si no se indica
     ("me da igual"), las horas en que al menos uno de los que hacen el
@@ -169,6 +196,7 @@ def horarios_disponibles(negocio, fecha, duracion_minutos, excluir_cita_id=None,
 
     if not tiene_varios_especialistas(negocio):
         ocupados = [(inicio, fin) for inicio, fin, _ in citas + bloqueos]
+        ocupados += _franja(fecha, descanso_del_dia(negocio, fecha))
         return _horas_libres(fecha, horario_del_dia(negocio, fecha), duracion_minutos, ocupados)
 
     candidatos = [especialista] if especialista else especialistas_para(negocio, servicio)
@@ -176,7 +204,7 @@ def horarios_disponibles(negocio, fecha, duracion_minutos, excluir_cita_id=None,
     for candidato in candidatos:
         horas.update(_horas_libres(
             fecha, horario_especialista(candidato, fecha), duracion_minutos,
-            _ocupado_para(candidato.id, citas, bloqueos),
+            _ocupado_para(candidato.id, citas, bloqueos) + _franja(fecha, descanso_especialista(candidato, fecha)),
         ))
     return sorted(horas)
 
@@ -190,7 +218,7 @@ def especialistas_libres(negocio, fecha_hora, duracion_minutos, servicio=None, e
         candidato for candidato in especialistas_para(negocio, servicio)
         if hora in _horas_libres(
             fecha, horario_especialista(candidato, fecha), duracion_minutos,
-            _ocupado_para(candidato.id, citas, bloqueos),
+            _ocupado_para(candidato.id, citas, bloqueos) + _franja(fecha, descanso_especialista(candidato, fecha)),
         )
     ]
 

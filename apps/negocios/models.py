@@ -294,6 +294,9 @@ class ConfiguracionHorario(models.Model):
     esta_abierto = models.BooleanField('Está abierto', default=True)
     hora_apertura = models.TimeField('Hora de apertura')
     hora_cierre = models.TimeField('Hora de cierre')
+    # Almuerzo: en esa franja no se ofrecen horas a los clientes
+    descanso_inicio = models.TimeField('Almuerzo desde', null=True, blank=True)
+    descanso_fin = models.TimeField('Almuerzo hasta', null=True, blank=True)
 
     class Meta:
         verbose_name = 'Configuración de horario'
@@ -303,6 +306,13 @@ class ConfiguracionHorario(models.Model):
 
     def __str__(self):
         return f"{self.negocio.nombre} - {self.get_dia_semana_display()}"
+
+    @property
+    def descanso(self):
+        """(desde, hasta) del almuerzo, o None si ese día no hay"""
+        if self.descanso_inicio and self.descanso_fin:
+            return self.descanso_inicio, self.descanso_fin
+        return None
 
 
 class BloqueoAgenda(models.Model):
@@ -391,9 +401,13 @@ class HorarioEspecialista(models.Model):
     esta_abierto = models.BooleanField('Trabaja', default=True)
     hora_apertura = models.TimeField('Desde')
     hora_cierre = models.TimeField('Hasta')
+    descanso_inicio = models.TimeField('Almuerzo desde', null=True, blank=True)
+    descanso_fin = models.TimeField('Almuerzo hasta', null=True, blank=True)
 
     class Meta:
         verbose_name = 'Horario de especialista'
         verbose_name_plural = 'Horarios de especialistas'
         unique_together = ('especialista', 'dia_semana')
         ordering = ['dia_semana']
+
+    descanso = ConfiguracionHorario.descanso

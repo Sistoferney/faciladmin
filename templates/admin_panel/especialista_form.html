@@ -71,6 +71,16 @@
                             </tbody>
                         </table>
                         <small class="text-muted">Para vacaciones o un día puntual, usa un bloqueo de agenda solo para esta persona.</small>
+
+                        <div class="mt-3">
+                            <label class="form-label mb-1"><i class="bi bi-cup-hot"></i> Hora de almuerzo</label>
+                            <div class="row g-2 align-items-center">
+                                <div class="col-auto"><input type="time" class="form-control form-control-sm" name="almuerzo_desde" value="{{ almuerzo.0 }}" aria-label="Almuerzo desde"></div>
+                                <div class="col-auto">a</div>
+                                <div class="col-auto"><input type="time" class="form-control form-control-sm" name="almuerzo_hasta" value="{{ almuerzo.1 }}" aria-label="Almuerzo hasta"></div>
+                            </div>
+                            <small class="text-muted">Se aplica a todos los días que trabaja. Déjala vacía si no la necesita.</small>
+                        </div>
                     </div>
 
                     <div class="row g-3 mb-3">

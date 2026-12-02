@@ -394,9 +394,52 @@
                         </div>
                     </div>
 
-                    <div class="alert alert-info mt-3">
+                    <hr class="my-4">
+                    <h6 class="mb-1"><i class="bi bi-cup-hot"></i> Hora de almuerzo</h6>
+                    <p class="small text-muted mb-3">
+                        En esta franja tus clientes no podrán agendar, para que tú o tu equipo puedan almorzar.
+                        Déjala vacía si no la necesitas.
+                    </p>
+
+                    <div class="row">
+                        <div class="col-md-4 mb-3">
+                            <label class="form-label" for="{{ form.almuerzo_desde.id_for_label }}">Desde</label>
+                            {{ form.almuerzo_desde }}
+                            {% if form.almuerzo_desde.errors %}
+                                <div class="text-danger small">{{ form.almuerzo_desde.errors }}</div>
+                            {% endif %}
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label class="form-label" for="{{ form.almuerzo_hasta.id_for_label }}">Hasta</label>
+                            {{ form.almuerzo_hasta }}
+                            {% if form.almuerzo_hasta.errors %}
+                                <div class="text-danger small">{{ form.almuerzo_hasta.errors }}</div>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <label class="form-label d-block mb-2">Días en que aplica</label>
+                    <div class="d-flex flex-wrap gap-3 mb-2">
+                        {% for campo in form %}{% if campo.name|slice:":13" == "almuerzo_dia_" %}
+                        <div class="form-check">
+                            {{ campo }}
+                            <label class="form-check-label" for="{{ campo.id_for_label }}">{{ campo.label }}</label>
+                        </div>
+                        {% endif %}{% endfor %}
+                    </div>
+                    <div class="d-flex flex-wrap gap-2">
+                        <button type="button" class="btn btn-sm btn-outline-primary" id="almuerzo-todos">
+                            <i class="bi bi-check2-all"></i> Aplicar a todos los días
+                        </button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary" id="almuerzo-quitar">
+                            <i class="bi bi-x-lg"></i> Quitar almuerzo
+                        </button>
+                    </div>
+
+                    <div class="alert alert-info mt-4">
                         <i class="bi bi-info-circle"></i>
                         <strong>Nota:</strong> Estos son los horarios generales. Puedes bloquear horarios específicos desde la sección de Agenda.
+                        Los especialistas con horario propio tienen su propia hora de almuerzo.
                     </div>
                 </div>
             </div>
@@ -732,6 +775,17 @@ function copiarURL() {
     actualizar();
 })();
 
+// Hora de almuerzo: aplicar a todos los días o quitarla
+document.getElementById('almuerzo-todos').addEventListener('click', function() {
+    document.querySelectorAll('.dia-almuerzo').forEach(function(casilla) { casilla.checked = true; });
+    formModificado = true;
+});
+document.getElementById('almuerzo-quitar').addEventListener('click', function() {
+    document.getElementById('{{ form.almuerzo_desde.id_for_label }}').value = '';
+    document.getElementById('{{ form.almuerzo_hasta.id_for_label }}').value = '';
+    formModificado = true;
+});
+
 // Mostrar/ocultar configuración de abonos
 document.getElementById('{{ form.requiere_abono.id_for_label }}').addEventListener('change', function() {
     document.getElementById('abonosConfig').style.display = this.checked ? 'block' : 'none';
@@ -762,7 +816,8 @@ document.addEventListener('DOMContentLoaded', function() {
         'info': ['nombre', 'tipo', 'tipo_personalizado', 'descripcion', 'telefono', 'email', 'whatsapp',
                  'direccion', 'ciudad', 'estado', 'es_a_domicilio', 'esta_activo', 'acepta_reservas_online'],
         'personalizacion': ['logo', 'imagen_portada', 'color_primario', 'color_secundario', 'usar_degradado'],
-        'horarios': ['horario_apertura', 'horario_cierre', 'dia_lunes', 'dia_martes', 'dia_miercoles', 'dia_jueves', 'dia_viernes', 'dia_sabado', 'dia_domingo'],
+        'horarios': ['horario_apertura', 'horario_cierre', 'dia_lunes', 'dia_martes', 'dia_miercoles', 'dia_jueves', 'dia_viernes', 'dia_sabado', 'dia_domingo',
+                     'almuerzo_desde', 'almuerzo_hasta'],
         'abonos': ['requiere_abono', 'porcentaje_abono', 'monto_abono_fijo',
                    'banco', 'numero_cuenta', 'clabe', 'titular_cuenta',
                    'nequi', 'daviplata', 'llave_breb', 'qr_pago'],

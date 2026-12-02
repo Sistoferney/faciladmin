@@ -29,6 +29,19 @@ class ConfiguracionNegocioForm(TipoPersonalizadoMixin, ImagenesAjustadasMixin, f
     """
     paletas = PALETAS
 
+    # Almuerzo: una franja que se aplica a los días marcados
+    almuerzo_desde = forms.TimeField(
+        required=False, label='Almuerzo desde',
+        widget=forms.TimeInput(attrs={'class': 'form-control', 'type': 'time'}, format='%H:%M'),
+    )
+    almuerzo_hasta = forms.TimeField(
+        required=False, label='Almuerzo hasta',
+        widget=forms.TimeInput(attrs={'class': 'form-control', 'type': 'time'}, format='%H:%M'),
+    )
+    DIAS_ALMUERZO = [('almuerzo_dia_%d' % numero, nombre) for numero, nombre in (
+        (0, 'Lunes'), (1, 'Martes'), (2, 'Miércoles'), (3, 'Jueves'), (4, 'Viernes'), (5, 'Sábado'), (6, 'Domingo'),
+    )]
+
     # Checkboxes para días laborables
     dia_lunes = forms.BooleanField(required=False, label='Lunes')
     dia_martes = forms.BooleanField(required=False, label='Martes')
@@ -262,6 +275,23 @@ class ConfiguracionNegocioForm(TipoPersonalizadoMixin, ImagenesAjustadasMixin, f
         """Cargar estado actual de días laborables desde ConfiguracionHorario"""
         super().__init__(*args, **kwargs)
 
+        for campo, nombre in self.DIAS_ALMUERZO:
+            self.fields[campo] = forms.BooleanField(
+                required=False, label=nombre,
+                widget=forms.CheckboxInput(attrs={'class': 'form-check-input dia-almuerzo'}),
+            )
+        if self.instance and self.instance.pk:
+            configs = {c.dia_semana: c for c in self.instance.configuraciones_horario.all()}
+            con_almuerzo = [c for c in configs.values() if c.descanso]
+            if con_almuerzo:
+                self.fields['almuerzo_desde'].initial, self.fields['almuerzo_hasta'].initial = con_almuerzo[0].descanso
+            for numero, (campo, _) in enumerate(self.DIAS_ALMUERZO):
+                config = configs.get(numero)
+                # Sin almuerzo configurado: quedan marcados los días que abre (listos para aplicar)
+                self.fields[campo].initial = bool(config and config.descanso) if con_almuerzo else (
+                    config.esta_abierto if config else numero != 6
+                )
+
         if self.instance and self.instance.pk:
             from .models import ConfiguracionHorario
 
@@ -313,8 +343,12 @@ class ConfiguracionNegocioForm(TipoPersonalizadoMixin, ImagenesAjustadasMixin, f
             hora_apertura = instance.horario_apertura or time(9, 0)
             hora_cierre = instance.horario_cierre or time(19, 0)
 
+            desde = self.cleaned_data.get('almuerzo_desde')
+            hasta = self.cleaned_data.get('almuerzo_hasta')
+
             # Crear o actualizar configuración para cada día
             for dia_num, esta_abierto in dias_map.items():
+                con_almuerzo = desde and hasta and self.cleaned_data.get(self.DIAS_ALMUERZO[dia_num][0])
                 ConfiguracionHorario.objects.update_or_create(
                     negocio=instance,
                     dia_semana=dia_num,
@@ -322,6 +356,8 @@ class ConfiguracionNegocioForm(TipoPersonalizadoMixin, ImagenesAjustadasMixin, f
                         'esta_abierto': esta_abierto,
                         'hora_apertura': hora_apertura,
                         'hora_cierre': hora_cierre,
+                        'descanso_inicio': desde if con_almuerzo else None,
+                        'descanso_fin': hasta if con_almuerzo else None,
                     }
                 )
 
@@ -347,6 +383,19 @@ class ConfiguracionNegocioForm(TipoPersonalizadoMixin, ImagenesAjustadasMixin, f
                 raise forms.ValidationError(
                     'El horario de cierre debe ser posterior al horario de apertura.'
                 )
+
+        # Almuerzo: las dos horas o ninguna, dentro del horario de atención
+        desde = cleaned_data.get('almuerzo_desde')
+        hasta = cleaned_data.get('almuerzo_hasta')
+        if bool(desde) != bool(hasta):
+            self.add_error('almuerzo_hasta', 'Escribe desde y hasta qué hora es el almuerzo, o deja las dos vacías.')
+        elif desde and hasta:
+            if hasta <= desde:
+                self.add_error('almuerzo_hasta', 'La hora final del almuerzo debe ser después de la inicial.')
+            elif hora_apertura and hora_cierre and (desde < hora_apertura or hasta > hora_cierre):
+                self.add_error('almuerzo_desde', 'El almuerzo debe estar dentro del horario de atención.')
+            elif not any(cleaned_data.get(campo) for campo, _ in self.DIAS_ALMUERZO):
+                self.add_error('almuerzo_desde', 'Marca los días en que aplica el almuerzo.')
 
         # Validar que el número de cuenta y su confirmación coincidan
         if numero_cuenta and clabe:

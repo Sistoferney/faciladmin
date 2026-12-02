@@ -352,6 +352,17 @@
     .calendar-header .btn-group > .week-nav-btn { border-radius: var(--fa-r-pill) !important; }
     .selection-toolbar { border: 1px solid var(--fa-line); border-radius: var(--fa-r); }
 
+    /* Hora de almuerzo */
+    .calendar-cell.calendar-cell-descanso {
+        background: repeating-linear-gradient(135deg, var(--fa-orange-soft) 0 6px, var(--fa-white) 6px 12px) !important;
+    }
+    .calendar-cell.calendar-cell-descanso::before {
+        content: "Almuerzo";
+        position: absolute; top: 4px; left: 6px;
+        font-size: .7rem; color: var(--fa-ink-70);
+    }
+    .calendar-cell.fuera-de-horario { cursor: pointer; }
+
     /* Continuación de una cita larga: rayado suave, como los bloqueos del diseño */
     .cita-block.cita-continuacion {
         opacity: 1;
@@ -555,6 +566,12 @@ document.addEventListener('DOMContentLoaded', () => {
             continue;
         }
 
+        // Hora de almuerzo: los clientes no agendan, el dueño sí puede
+        if (datos.descanso) {
+            cell.classList.add('calendar-cell-descanso');
+            cell.title = 'Hora de almuerzo';
+        }
+
         // Renderizar bloqueos
         if (datos.bloqueado && datos.bloqueos && datos.bloqueos.length > 0) {
             const bloqueoDiv = document.createElement('div');
@@ -617,7 +634,6 @@ document.querySelectorAll('.calendar-cell').forEach(cell => {
         // No permitir selección si está bloqueado, fuera de horario, o tiene citas
         if (e.target.closest('.cita-block') || e.target.closest('.bloqueo-block')) return;
         if (cell.classList.contains('calendar-cell-bloqueado')) return;
-        if (cell.classList.contains('fuera-de-horario')) return;
 
         seleccionando = true;
         toggleCell(cell);
@@ -627,7 +643,6 @@ document.querySelectorAll('.calendar-cell').forEach(cell => {
         if (!seleccionando) return;
         if (e.target.closest('.cita-block') || e.target.closest('.bloqueo-block')) return;
         if (cell.classList.contains('calendar-cell-bloqueado')) return;
-        if (cell.classList.contains('fuera-de-horario')) return;
 
         toggleCell(cell);
     });
@@ -640,7 +655,6 @@ document.addEventListener('mouseup', () => {
 function toggleCell(cell) {
     // No permitir seleccionar celdas bloqueadas o fuera de horario
     if (cell.classList.contains('calendar-cell-bloqueado')) return;
-    if (cell.classList.contains('fuera-de-horario')) return;
 
     const key = cell.dataset.fecha + '_' + cell.dataset.hora;
 

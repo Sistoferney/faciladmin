@@ -69,9 +69,25 @@
                             <select class="form-select" id="hora" name="hora" required>
                                 <option value="">Elige el servicio</option>
                             </select>
+                            <input type="time" class="form-control" id="hora_libre" name="hora_libre"
+                                   value="{{ form.hora_libre|default:form.hora }}" step="300" hidden disabled>
                         </div>
                     </div>
-                    <div id="aviso-hora" class="alert alert-warning py-2 small" hidden></div>
+                    <div id="aviso-hora" class="alert alert-warning py-2 small" hidden>
+                        <span data-texto></span>
+                        <button type="button" class="btn btn-sm btn-outline-warning mt-2 d-block" id="usar-hora-de-todas-formas"></button>
+                    </div>
+
+                    <!-- El dueño puede agendar encima de otra cita o fuera de horario -->
+                    <div class="form-check form-switch mb-3">
+                        <input class="form-check-input" type="checkbox" role="switch" id="forzar" name="forzar" value="1"
+                               {% if form.forzar %}checked{% endif %}>
+                        <label class="form-check-label" for="forzar">Agendar aunque se cruce o esté fuera de horario</label>
+                        <div class="form-text" id="ayuda-forzar">
+                            Escribe cualquier hora: la cita se agenda aunque haya otra cita, un bloqueo, el almuerzo
+                            o sea fuera de tu horario. Úsalo cuando ya lo acordaste con el cliente.
+                        </div>
+                    </div>
 
                     <div class="form-check mb-3" id="grupo-abono" hidden>
                         <input class="form-check-input" type="checkbox" id="pedir_abono" name="pedir_abono" value="1"
@@ -134,7 +150,41 @@
     const servicio = document.getElementById('servicio');
     const fecha = document.getElementById('fecha');
     const hora = document.getElementById('hora');
+    const horaLibre = document.getElementById('hora_libre');
+    const forzar = document.getElementById('forzar');
+    const ayudaForzar = document.getElementById('ayuda-forzar');
     const avisoHora = document.getElementById('aviso-hora');
+    const botonDeTodasFormas = document.getElementById('usar-hora-de-todas-formas');
+
+    // Hora que vale: la libre si se fuerza, la de la lista si no
+    function horaActual() {
+        return forzar.checked ? horaLibre.value : hora.value;
+    }
+
+    function aplicarForzar() {
+        const activo = forzar.checked;
+        hora.hidden = activo;
+        hora.disabled = activo;
+        hora.required = !activo;
+        horaLibre.hidden = !activo;
+        horaLibre.disabled = !activo;
+        horaLibre.required = activo;
+        ayudaForzar.hidden = !activo;
+        if (activo) {
+            avisoHora.hidden = true;
+            if (!horaLibre.value && horaElegida) {
+                horaLibre.value = horaElegida;
+            }
+        }
+        actualizarAbono();
+    }
+    forzar.addEventListener('change', aplicarForzar);
+    horaLibre.addEventListener('input', actualizarAbono);
+    botonDeTodasFormas.addEventListener('click', () => {
+        horaLibre.value = horaElegida;
+        forzar.checked = true;
+        aplicarForzar();
+    });
     const grupoAbono = document.getElementById('grupo-abono');
     const pedirAbono = document.getElementById('pedir_abono');
     const ayudaAbono = document.getElementById('ayuda-abono');
@@ -211,8 +261,10 @@
                 hora.innerHTML = '<option value="">Sin horas libres</option>';
             }
             horarios.forEach((h) => hora.add(new Option(h, h, false, h === horaElegida)));
-            if (horaElegida && horarios.length && !horarios.includes(horaElegida)) {
-                avisoHora.textContent = `A las ${horaElegida} no cabe este servicio (se cruza con otra cita, un bloqueo o el cierre). Elige otra hora.`;
+            if (horaElegida && !horarios.includes(horaElegida) && !forzar.checked) {
+                avisoHora.querySelector('[data-texto]').textContent =
+                    `A las ${horaElegida} no cabe este servicio (se cruza con otra cita, un bloqueo, el almuerzo o el horario). Elige otra hora.`;
+                botonDeTodasFormas.textContent = `Agendarla a las ${horaElegida} de todas formas`;
                 avisoHora.hidden = false;
                 hora.selectedIndex = -1;
             }
@@ -237,7 +289,7 @@
             return;
         }
         document.getElementById('monto-abono').textContent = monto;
-        const inicio = fecha.value && hora.value ? new Date(`${fecha.value}T${hora.value}`) : null;
+        const inicio = fecha.value && horaActual() ? new Date(`${fecha.value}T${horaActual()}`) : null;
         const conMargen = inicio && (inicio - Date.now()) > DIAS_MINIMOS_ABONO * 24 * 3600 * 1000;
         if (inicio && !conMargen) {
             pedirAbono.checked = false;
@@ -253,6 +305,7 @@
 
     buscarCliente();
     llenarEspecialistas();
+    aplicarForzar();
     cargarHoras();
 })();
 </script>
