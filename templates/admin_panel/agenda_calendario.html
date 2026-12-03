@@ -362,6 +362,18 @@
         font-size: .7rem; color: var(--fa-ink-70);
     }
     .calendar-cell.fuera-de-horario { cursor: pointer; }
+    .calendar-cell.fuera-de-horario:hover,
+    .calendar-cell.calendar-cell-descanso:hover { background: var(--fa-royal-soft) !important; opacity: 1; }
+
+    /* Espacio seleccionado: se ve igual en cualquier celda (horario extra y almuerzo incluidos) */
+    .calendar-cell.selected,
+    .calendar-cell.fuera-de-horario.selected,
+    .calendar-cell.calendar-cell-descanso.selected {
+        background: var(--fa-royal-tint) !important;
+        box-shadow: inset 0 0 0 2px var(--fa-royal);
+        opacity: 1;
+    }
+    .calendar-cell.fuera-de-horario.selected::after { display: none; }
 
     /* Continuación de una cita larga: rayado suave, como los bloqueos del diseño */
     .cita-block.cita-continuacion {
