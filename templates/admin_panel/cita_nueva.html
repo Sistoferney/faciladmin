@@ -138,6 +138,12 @@
         return selectEspecialista && selectEspecialista.value ? `&especialista=${selectEspecialista.value}` : '';
     }
 
+    // 14:30 -> 2:30 p. m. (los valores que se envían siguen en 24 h)
+    function hora12(h) {
+        const [hh, mm] = h.split(':').map(Number);
+        return `${hh % 12 || 12}:${String(mm).padStart(2, '0')} ${hh < 12 ? 'a. m.' : 'p. m.'}`;
+    }
+
     const URL_BUSCAR = "{% url 'public:admin_cliente_buscar' negocio.slug %}";
     const URL_HORARIOS = "{% url 'public:disponibilidad_api' negocio.slug %}";
     const DIAS_MINIMOS_ABONO = {{ dias_minimos_abono }};
@@ -260,11 +266,11 @@
             if (!horarios.length) {
                 hora.innerHTML = '<option value="">Sin horas libres</option>';
             }
-            horarios.forEach((h) => hora.add(new Option(h, h, false, h === horaElegida)));
+            horarios.forEach((h) => hora.add(new Option(hora12(h), h, false, h === horaElegida)));
             if (horaElegida && !horarios.includes(horaElegida) && !forzar.checked) {
                 avisoHora.querySelector('[data-texto]').textContent =
-                    `A las ${horaElegida} no cabe este servicio (se cruza con otra cita, un bloqueo, el almuerzo o el horario). Elige otra hora.`;
-                botonDeTodasFormas.textContent = `Agendarla a las ${horaElegida} de todas formas`;
+                    `A las ${hora12(horaElegida)} no cabe este servicio (se cruza con otra cita, un bloqueo, el almuerzo o el horario). Elige otra hora.`;
+                botonDeTodasFormas.textContent = `Agendarla a las ${hora12(horaElegida)} de todas formas`;
                 avisoHora.hidden = false;
                 hora.selectedIndex = -1;
             }

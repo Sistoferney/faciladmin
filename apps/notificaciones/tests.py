@@ -49,8 +49,8 @@ class MensajesHoraLocalTests(TestCase):
         enviar_confirmacion_cita(cita.id)
 
         mensaje = Notificacion.objects.get(cita=cita).mensaje
-        self.assertIn('🕐 Hora: 09:00', mensaje)
-        self.assertNotIn('14:00', mensaje)  # 09:00 Bogotá = 14:00 UTC
+        self.assertIn('🕐 Hora: 9:00 a. m.', mensaje)
+        self.assertNotIn('2:00 p. m.', mensaje)  # 9:00 a. m. Bogotá = 2:00 p. m. UTC
 
 
 def _crear_base():

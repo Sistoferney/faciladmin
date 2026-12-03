@@ -8,6 +8,7 @@ guardado como "300 123 4567" (sin código de país) también funciona.
 from urllib.parse import quote
 
 from apps.authentication.telefonos import normalizar_telefono
+from apps.core.formato import a_la_hora
 
 
 def numero_whatsapp(valor):
@@ -36,7 +37,7 @@ def enlace_cliente_a_negocio(cita):
     fecha = timezone.localtime(cita.fecha_hora)
     texto = (
         f'Hola {cita.negocio.nombre}, tengo una duda sobre mi cita de '
-        f'{cita.servicio.nombre} del {fecha.strftime("%d/%m/%Y a las %H:%M")}.'
+        f'{cita.servicio.nombre} del {fecha.strftime("%d/%m/%Y")} {a_la_hora(fecha)}.'
     )
     return enlace_whatsapp(contacto_negocio(cita.negocio), texto)
 
@@ -47,7 +48,7 @@ def enlace_negocio_a_cliente(cita):
     fecha = timezone.localtime(cita.fecha_hora)
     texto = (
         f'Hola {cita.cliente.nombre}, te escribimos de {cita.negocio.nombre} sobre tu cita de '
-        f'{cita.servicio.nombre} del {fecha.strftime("%d/%m/%Y a las %H:%M")}.'
+        f'{cita.servicio.nombre} del {fecha.strftime("%d/%m/%Y")} {a_la_hora(fecha)}.'
     )
     return enlace_whatsapp(cita.cliente.telefono, texto)
 
@@ -63,7 +64,7 @@ def enlace_comprobante(cita):
     texto = (
         f'Hola {cita.negocio.nombre}, te envío el comprobante del abono de '
         f'${monto} para mi cita de {cita.servicio.nombre} del '
-        f'{fecha.strftime("%d/%m/%Y a las %H:%M")}.'
+        f'{fecha.strftime("%d/%m/%Y")} {a_la_hora(fecha)}.'
     )
     return enlace_whatsapp(contacto_negocio(cita.negocio), texto)
 

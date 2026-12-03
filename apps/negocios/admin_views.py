@@ -15,7 +15,7 @@ from apps.servicios.models import Servicio
 from apps.clientes.models import Cliente
 from apps.citas.models import Cita, ultimas_observaciones
 from apps.abonos.models import Abono
-from apps.core.formato import parsear_monto, pesos
+from apps.core.formato import hora_12, parsear_monto, pesos
 from apps.notificaciones import pendientes
 from apps.core.whatsapp import enlace_negocio_a_cliente
 from apps.notificaciones.tasks import (
@@ -309,6 +309,7 @@ def agenda_admin(request, slug):
             'servicio': cita.servicio.nombre,
             'estado': cita.estado,
             'hora': fecha_hora_local.strftime('%H:%M'),
+            'hora_texto': hora_12(fecha_hora_local),
             'duracion': duracion_minutos,
             # Botón para escribirle al cliente por WhatsApp desde el detalle
             'whatsapp': enlace_negocio_a_cliente(cita),

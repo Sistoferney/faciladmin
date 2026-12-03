@@ -1,4 +1,5 @@
 {% extends 'admin_panel/base_admin.html' %}
+{% load formato %}
 
 {% block page_title %}Bloqueos de Horarios{% endblock %}
 
@@ -48,11 +49,11 @@
                             <tr>
                                 <td class="align-middle">
                                     <strong>{{ bloqueo.fecha_inicio|date:"d/m/Y" }}</strong><br>
-                                    <small class="text-muted">{{ bloqueo.fecha_inicio|date:"H:i" }}</small>
+                                    <small class="text-muted">{{ bloqueo.fecha_inicio|hora }}</small>
                                 </td>
                                 <td class="align-middle">
                                     <strong>{{ bloqueo.fecha_fin|date:"d/m/Y" }}</strong><br>
-                                    <small class="text-muted">{{ bloqueo.fecha_fin|date:"H:i" }}</small>
+                                    <small class="text-muted">{{ bloqueo.fecha_fin|hora }}</small>
                                 </td>
                                 <td class="align-middle">
                                     {% widthratio bloqueo.fecha_fin.timestamp|add:"-"|add:bloqueo.fecha_inicio.timestamp 3600 1 %} horas
@@ -126,10 +127,10 @@
                             {% for bloqueo in bloqueos_pasados %}
                             <tr class="text-muted">
                                 <td class="align-middle">
-                                    {{ bloqueo.fecha_inicio|date:"d/m/Y H:i" }}
+                                    {{ bloqueo.fecha_inicio|date:"d/m/Y" }} {{ bloqueo.fecha_inicio|hora }}
                                 </td>
                                 <td class="align-middle">
-                                    {{ bloqueo.fecha_fin|date:"d/m/Y H:i" }}
+                                    {{ bloqueo.fecha_fin|date:"d/m/Y" }} {{ bloqueo.fecha_fin|hora }}
                                 </td>
                                 <td class="align-middle">
                                     {{ bloqueo.motivo_interno }}

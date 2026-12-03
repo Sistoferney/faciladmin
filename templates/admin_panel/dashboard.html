@@ -176,7 +176,7 @@
                     <span class="appt__time" style="font-size: .875rem;">{{ cita.fecha_hora|date:"D" }}<small>{{ cita.fecha_hora|date:"j M" }}</small></span>
                     <div>
                         <span class="appt__name">{{ cita.cliente.nombre }}</span>
-                        <span class="appt__meta">{{ cita.servicio.nombre }} · {{ cita.fecha_hora|date:"g:i a" }}</span>
+                        <span class="appt__meta">{{ cita.servicio.nombre }} · {{ cita.fecha_hora|hora }}</span>
                     </div>
                     {% if cita.estado == 'confirmada' %}
                         <span class="fa-status fa-status--confirmed">Confirmada</span>

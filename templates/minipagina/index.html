@@ -50,7 +50,7 @@
             <h1>{{ negocio.nombre }}</h1>
             <ul class="mp-cover__meta">
                 {% if negocio.ciudad %}<li>{% icono 'ubicacion' %} {% if negocio.direccion %}{{ negocio.direccion }}, {% endif %}{{ negocio.ciudad }}</li>{% endif %}
-                {% if negocio.horario_apertura %}<li>{% icono 'reloj' %} {{ negocio.horario_apertura|time:"H:i" }} - {{ negocio.horario_cierre|time:"H:i" }}</li>{% endif %}
+                {% if negocio.horario_apertura %}<li>{% icono 'reloj' %} {{ negocio.horario_apertura|hora }} - {{ negocio.horario_cierre|hora }}</li>{% endif %}
             </ul>
         </div>
         <div class="mp-cover__acciones">
@@ -119,7 +119,7 @@
             <h3>{% icono 'reloj' %} Horarios de Atención</h3>
             <p><strong>{{ negocio.dias_atencion }}</strong></p>
             {% if negocio.horario_apertura %}
-            <p class="mb-0">{{ negocio.horario_apertura|time:"H:i" }} - {{ negocio.horario_cierre|time:"H:i" }}</p>
+            <p class="mb-0">{{ negocio.horario_apertura|hora }} - {{ negocio.horario_cierre|hora }}</p>
             {% endif %}
         </article>
 

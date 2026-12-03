@@ -1,4 +1,5 @@
 {% extends 'admin_panel/base_admin.html' %}
+{% load formato %}
 
 {% block page_title %}Agenda de Citas{% endblock %}
 
@@ -352,6 +353,11 @@
     .calendar-header .btn-group > .week-nav-btn { border-radius: var(--fa-r-pill) !important; }
     .selection-toolbar { border: 1px solid var(--fa-line); border-radius: var(--fa-r); }
 
+    /* Columna de horas: cabe "10:00 a. m." en una línea */
+    .calendar-week-header,
+    .calendar-body { grid-template-columns: 84px repeat(7, minmax(0, 1fr)); }
+    .time-slot { white-space: nowrap; padding-left: 4px; padding-right: 4px; }
+
     /* Hora de almuerzo */
     .calendar-cell.calendar-cell-descanso {
         background: repeating-linear-gradient(135deg, var(--fa-orange-soft) 0 6px, var(--fa-white) 6px 12px) !important;
@@ -479,7 +485,7 @@
     <div class="calendar-body">
         {% for bloque in bloques_tiempo %}
         <!-- Columna de hora -->
-        <div class="time-slot">{{ bloque.hora_str }}</div>
+        <div class="time-slot">{{ bloque.hora|hora }}</div>
 
         <!-- Celdas de cada día -->
         {% for dia in dias_semana %}
@@ -605,7 +611,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (cita.es_continuacion) {
                     citaDiv.className = `cita-block ${cita.estado} cita-continuacion`;
                     citaDiv.onclick = () => verCita(cita);
-                    citaDiv.title = `${cita.cliente} - ${cita.servicio} (Inicia a las ${cita.hora})`;
+                    citaDiv.title = `${cita.cliente} - ${cita.servicio} (Inicia: ${cita.hora_texto})`;
                     citaDiv.innerHTML = `<small><i class="bi bi-arrow-up"></i> Ocupado</small>`;
                 } else {
                     citaDiv.className = `cita-block ${cita.estado}`;

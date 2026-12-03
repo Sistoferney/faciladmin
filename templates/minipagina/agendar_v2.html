@@ -812,6 +812,11 @@
         let currentStep = 1;
         let selectedService = null;
         let selectedDate = null;
+        // 14:30 -> 2:30 p. m. (los valores que se envían siguen en 24 h)
+        function hora12(h) {
+            const [hh, mm] = h.split(':').map(Number);
+            return `${hh % 12 || 12}:${String(mm).padStart(2, '0')} ${hh < 12 ? 'a. m.' : 'p. m.'}`;
+        }
         let selectedTime = null;
         let currentMonth = new Date();
         let fechasDisponibles = []; // Almacena las fechas con disponibilidad
@@ -1097,7 +1102,7 @@
 
                     if (data.horarios && data.horarios.length > 0) {
                         timeSlotsContainer.innerHTML = data.horarios.map(hora =>
-                            `<div class="time-slot" data-time="${hora}" onclick="selectTime(this)">${hora}</div>`
+                            `<div class="time-slot" data-time="${hora}" onclick="selectTime(this)">${hora12(hora)}</div>`
                         ).join('');
                         timeSlotsContainer.style.display = 'grid';
                     } else {
@@ -1269,7 +1274,7 @@
                 document.getElementById('summaryEspecialista').textContent = con;
             }
             document.getElementById('summaryDate').textContent = new Date(selectedDate + 'T00:00:00').toLocaleDateString('es-ES', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
-            document.getElementById('summaryTime').textContent = selectedTime;
+            document.getElementById('summaryTime').textContent = hora12(selectedTime);
             document.getElementById('summaryDuration').textContent = selectedService.duration + ' minutos';
             document.getElementById('summaryPrice').textContent = selectedService.price;
 

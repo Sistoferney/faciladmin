@@ -13,14 +13,14 @@
             <div class="card-body">
                 <h5 class="card-title"><i class="bi bi-person-circle"></i> {{ cita.cliente.nombre }}</h5>
                 <p class="mb-1"><i class="bi bi-scissors"></i> {{ cita.servicio.nombre }}</p>
-                <p class="mb-1"><i class="bi bi-calendar"></i> {{ cita.fecha_hora|date:"l j \d\e F" }}, {{ cita.fecha_hora|date:"g:i a" }}</p>
+                <p class="mb-1"><i class="bi bi-calendar"></i> {{ cita.fecha_hora|date:"l j \d\e F" }}, {{ cita.fecha_hora|hora }}</p>
                 <p class="mb-3"><i class="bi bi-telephone"></i> {{ cita.cliente.telefono }}</p>
 
                 {% if abono and abono.estado == 'pendiente' %}
                 <div class="alert alert-warning">
                     <i class="bi bi-hourglass-split"></i>
                     Queda pendiente el anticipo de <strong>{{ abono.monto|pesos }}</strong>
-                    (plazo: {{ abono.fecha_limite|date:"j/m/Y g:i a" }}). Lo verás en Abonos.
+                    (plazo: {{ abono.fecha_limite|date:"j/m/Y" }} {{ abono.fecha_limite|hora }}). Lo verás en Abonos.
                 </div>
                 {% else %}
                 <div class="alert alert-success"><i class="bi bi-check2"></i> La cita quedó confirmada.</div>

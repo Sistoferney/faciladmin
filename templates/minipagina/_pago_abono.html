@@ -46,9 +46,9 @@ Variables: cita, negocio. Usa cita.abono.
     <p class="small text-center mb-3">
         <i class="bi bi-clock-history"></i>
         {% if abono.estado == 'vencido' %}
-            El plazo venció el {{ abono.fecha_limite|date:"d/m/Y H:i" }}, pero aún puedes enviarlo.
+            El plazo venció el {{ abono.fecha_limite|date:"d/m/Y" }} {{ abono.fecha_limite|hora }}, pero aún puedes enviarlo.
         {% else %}
-            Antes del {{ abono.fecha_limite|date:"d/m/Y H:i" }}
+            Antes del {{ abono.fecha_limite|date:"d/m/Y" }} {{ abono.fecha_limite|hora }}
         {% endif %}
     </p>
 

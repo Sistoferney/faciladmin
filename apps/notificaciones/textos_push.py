@@ -9,22 +9,20 @@ email/SMS/WhatsApp, que conservan su formato largo.
 """
 from django.utils import timezone
 
+from apps.core.formato import a_la_hora as formato_a_la_hora, hora_12
+
 DIAS = ['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom']
 MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
 
 
 def hora_corta(fecha_hora):
     """13:30 -> '1:30 p. m.' (hora de Colombia)"""
-    local = timezone.localtime(fecha_hora)
-    hora = local.hour % 12 or 12
-    sufijo = 'a. m.' if local.hour < 12 else 'p. m.'
-    return f'{hora}:{local.minute:02d} {sufijo}'
+    return hora_12(fecha_hora)
 
 
 def a_la_hora(fecha_hora):
     """'a la 1:30 p. m.' / 'a las 3:00 p. m.'"""
-    articulo = 'la' if timezone.localtime(fecha_hora).hour % 12 == 1 else 'las'
-    return f'a {articulo} {hora_corta(fecha_hora)}'
+    return formato_a_la_hora(fecha_hora)
 
 
 def fecha_corta(fecha_hora, con_hora=True):

@@ -17,7 +17,7 @@ from datetime import datetime, timedelta
 from functools import wraps
 import calendar
 import re
-from apps.core.formato import parsear_monto, pesos
+from apps.core.formato import a_la_hora, hora_12, parsear_monto, pesos
 from .disponibilidad import (
     especialista_de_peticion, especialistas_libres, especialistas_para, esta_disponible,
     horarios_disponibles, resolver_especialista, tiene_varios_especialistas,
@@ -297,7 +297,7 @@ def agendar_cita(request, slug):
             else:
                 messages.success(
                     request,
-                    f'¡Cita confirmada! Nos vemos el {timezone.localtime(fecha_hora).strftime("%d/%m/%Y a las %H:%M")}. '
+                    f'¡Cita confirmada! Nos vemos el {timezone.localtime(fecha_hora).strftime("%d/%m/%Y")} {a_la_hora(fecha_hora)}. '
                     f'Te enviaremos un recordatorio.'
                 )
 
@@ -752,7 +752,7 @@ def editar_cita_cliente(request, slug, cita_id):
                 logger.exception('Error al notificar edición de cita %s', cita.id)
 
             novedades_cliente.registrar_cambio_propio(request, cita)
-            messages.success(request, f'¡Cita actualizada! Nueva fecha: {timezone.localtime(nueva_fecha_hora).strftime("%d/%m/%Y a las %H:%M")}')
+            messages.success(request, f'¡Cita actualizada! Nueva fecha: {timezone.localtime(nueva_fecha_hora).strftime("%d/%m/%Y")} {a_la_hora(nueva_fecha_hora)}')
             return redirect('public:mis_citas', slug=slug)
 
         except Servicio.DoesNotExist:

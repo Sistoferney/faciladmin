@@ -1,4 +1,5 @@
 {% extends 'admin_panel/base_admin.html' %}
+{% load formato %}
 {% load whatsapp %}
 
 {% block page_title %}Pendientes{% endblock %}
@@ -87,7 +88,7 @@
         {% for p in historial %}
         <li class="list-group-item text-muted">
             <i class="bi {{ p.icono }}"></i> <strong>{{ p.titulo }}</strong> · {{ p.texto }}
-            <span class="float-end">{{ p.resuelto_en|date:"d/m H:i" }}</span>
+            <span class="float-end">{{ p.resuelto_en|date:"d/m" }} {{ p.resuelto_en|hora }}</span>
         </li>
         {% endfor %}
     </ul>

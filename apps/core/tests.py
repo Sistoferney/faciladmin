@@ -236,3 +236,28 @@ class IpClienteTests(TestCase):
     @override_settings(CONFIAR_EN_PROXY=False)
     def test_sin_proxy_ignora_el_encabezado(self):
         self.assertEqual(self._ip(HTTP_X_FORWARDED_FOR='200.1.2.3', REMOTE_ADDR='127.0.0.1'), '127.0.0.1')
+
+
+class Hora12Tests(TestCase):
+    """Todo lo que ven las personas sale en formato de 12 horas"""
+
+    def test_formato(self):
+        from datetime import datetime, time, timezone as dt_timezone
+        from django.utils import timezone
+        from apps.core.formato import a_la_hora, hora_12
+        self.assertEqual(hora_12(time(14, 30)), '2:30 p. m.')
+        self.assertEqual(hora_12(time(0, 5)), '12:05 a. m.')
+        self.assertEqual(hora_12(time(12, 0)), '12:00 p. m.')
+        self.assertEqual(hora_12('09:00'), '9:00 a. m.')
+        # Una fecha aware se muestra en hora de Colombia
+        utc = datetime(2030, 1, 7, 19, 0, tzinfo=dt_timezone.utc)
+        self.assertEqual(hora_12(utc), '2:00 p. m.')
+        self.assertEqual(a_la_hora(time(13, 30)), 'a la 1:30 p. m.')
+        self.assertEqual(a_la_hora(time(15, 0)), 'a las 3:00 p. m.')
+        self.assertEqual(hora_12(None), '')
+
+    def test_filtro_de_plantilla(self):
+        from datetime import time
+        from django.template import Context, Template
+        html = Template('{% load formato %}{{ h|hora }}').render(Context({'h': time(16, 45)}))
+        self.assertEqual(html, '4:45 p. m.')

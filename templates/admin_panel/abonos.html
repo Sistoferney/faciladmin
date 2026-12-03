@@ -50,7 +50,7 @@
                             {% for abono in abonos %}
                             <tr>
                                 <td class="align-middle">
-                                    <small>{{ abono.fecha_creacion|date:"d/m/Y H:i" }}</small>
+                                    <small>{{ abono.fecha_creacion|date:"d/m/Y" }} {{ abono.fecha_creacion|hora }}</small>
                                 </td>
                                 <td class="align-middle">
                                     <div class="fw-bold">{{ abono.cita.cliente.nombre }}</div>
@@ -58,7 +58,7 @@
                                 </td>
                                 <td class="align-middle">
                                     <div>{{ abono.cita.servicio.nombre }}</div>
-                                    <small class="text-muted">{{ abono.cita.fecha_hora|date:"d/m H:i" }}</small>
+                                    <small class="text-muted">{{ abono.cita.fecha_hora|date:"d/m" }} {{ abono.cita.fecha_hora|hora }}</small>
                                 </td>
                                 <td class="align-middle">
                                     {% if abono.estado == 'confirmado' %}

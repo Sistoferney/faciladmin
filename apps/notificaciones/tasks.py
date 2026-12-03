@@ -3,6 +3,8 @@ Tareas de Celery para notificaciones
 """
 from celery import shared_task
 from django.utils import timezone
+
+from apps.core.formato import hora_12
 from datetime import datetime, time, timedelta
 from .models import Notificacion
 from .services import elegir_canal
@@ -44,7 +46,7 @@ def enviar_confirmacion_cita(cita_id):
 Tu cita ha sido agendada exitosamente:
 
 📅 Fecha: {timezone.localtime(cita.fecha_hora).strftime('%d/%m/%Y')}
-🕐 Hora: {timezone.localtime(cita.fecha_hora).strftime('%H:%M')}
+🕐 Hora: {hora_12(cita.fecha_hora)}
 ✂️ Servicio: {cita.servicio.nombre}{chr(10) + '👤 Con: ' + cita.especialista.nombre if cita.especialista else ''}
 💰 Precio: ${cita.servicio.precio}
 
@@ -63,7 +65,7 @@ Gracias por tu preferencia.
 Puedes pagar por:
 {negocio.texto_medios_pago()}
 
-Fecha límite de pago: {timezone.localtime(cita.abono.fecha_limite).strftime('%d/%m/%Y %H:%M')}
+Fecha límite de pago: {timezone.localtime(cita.abono.fecha_limite).strftime('%d/%m/%Y')} {hora_12(cita.abono.fecha_limite)}
 
 📎 Envía tu comprobante aquí: {_enlace_mis_citas(negocio)}
                 """.strip()
@@ -149,7 +151,7 @@ def enviar_recordatorios_citas():
 Te recordamos tu cita para mañana:
 
 📅 Fecha: {timezone.localtime(cita.fecha_hora).strftime('%d/%m/%Y')}
-🕐 Hora: {timezone.localtime(cita.fecha_hora).strftime('%H:%M')}
+🕐 Hora: {hora_12(cita.fecha_hora)}
 ✂️ Servicio: {cita.servicio.nombre}
 
 📍 {negocio.nombre}
@@ -207,7 +209,7 @@ def enviar_recordatorios_2h():
         if not canal:
             continue
 
-        hora = timezone.localtime(cita.fecha_hora).strftime('%H:%M')
+        hora = hora_12(cita.fecha_hora)
         mensaje = f"""
 ¡Hola {cliente.nombre}!
 
@@ -255,11 +257,11 @@ def enviar_recordatorio_abono(abono_id, momento):
 
 Recordatorio de pago de abono para tu cita:
 
-📅 Fecha de cita: {timezone.localtime(cita.fecha_hora).strftime('%d/%m/%Y %H:%M')}
+📅 Fecha de cita: {timezone.localtime(cita.fecha_hora).strftime('%d/%m/%Y')} {hora_12(cita.fecha_hora)}
 ✂️ Servicio: {cita.servicio.nombre}
 💰 Monto de abono: ${abono.monto}
 
-⏰ Fecha límite: {timezone.localtime(abono.fecha_limite).strftime('%d/%m/%Y %H:%M')}
+⏰ Fecha límite: {timezone.localtime(abono.fecha_limite).strftime('%d/%m/%Y')} {hora_12(abono.fecha_limite)}
 
 Puedes pagar por:
 {negocio.texto_medios_pago()}
@@ -318,7 +320,7 @@ def enviar_notificacion_confirmacion_abono(cita_id):
 ✅ Tu pago ha sido confirmado. Tu cita está asegurada:
 
 📅 Fecha: {timezone.localtime(cita.fecha_hora).strftime('%d/%m/%Y')}
-🕐 Hora: {timezone.localtime(cita.fecha_hora).strftime('%H:%M')}
+🕐 Hora: {hora_12(cita.fecha_hora)}
 ✂️ Servicio: {cita.servicio.nombre}
 {resumen_pago}
 
@@ -393,7 +395,7 @@ def notificar_cambio_cita(cita_id, evento, motivo=''):
 {config['texto'].format(negocio=negocio.nombre)}
 
 📅 Fecha: {fecha.strftime('%d/%m/%Y')}
-🕐 Hora: {fecha.strftime('%H:%M')}
+🕐 Hora: {hora_12(fecha)}
 ✂️ Servicio: {cita.servicio.nombre}
 
 📍 {negocio.nombre}

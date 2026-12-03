@@ -39,7 +39,7 @@
                             <strong><i class="bi bi-calendar"></i> Fecha:</strong> {{ cita.fecha_hora|date:"d/m/Y" }}
                         </p>
                         <p class="mb-2">
-                            <strong><i class="bi bi-clock"></i> Hora:</strong> {{ cita.fecha_hora|date:"H:i" }}
+                            <strong><i class="bi bi-clock"></i> Hora:</strong> {{ cita.fecha_hora|hora }}
                         </p>
                         <p class="mb-2">
                             <strong><i class="bi bi-currency-dollar"></i> Precio:</strong> {{ cita.servicio.precio|pesos }}

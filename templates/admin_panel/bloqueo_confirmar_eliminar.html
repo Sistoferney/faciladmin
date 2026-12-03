@@ -1,4 +1,5 @@
 {% extends 'admin_panel/base_admin.html' %}
+{% load formato %}
 
 {% block page_title %}Eliminar Bloqueo{% endblock %}
 
@@ -27,11 +28,11 @@
                         <div class="row mt-3">
                             <div class="col-6">
                                 <strong>Fecha Inicio:</strong><br>
-                                {{ bloqueo.fecha_inicio|date:"d/m/Y H:i" }}
+                                {{ bloqueo.fecha_inicio|date:"d/m/Y" }} {{ bloqueo.fecha_inicio|hora }}
                             </div>
                             <div class="col-6">
                                 <strong>Fecha Fin:</strong><br>
-                                {{ bloqueo.fecha_fin|date:"d/m/Y H:i" }}
+                                {{ bloqueo.fecha_fin|date:"d/m/Y" }} {{ bloqueo.fecha_fin|hora }}
                             </div>
                         </div>
 
