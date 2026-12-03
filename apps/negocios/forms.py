@@ -74,6 +74,7 @@ class ConfiguracionNegocioForm(TipoPersonalizadoMixin, ImagenesAjustadasMixin, f
             # Horarios
             'horario_apertura',
             'horario_cierre',
+            'dias_maximos_reserva',
 
             # Personalización
             'logo',
@@ -144,6 +145,7 @@ class ConfiguracionNegocioForm(TipoPersonalizadoMixin, ImagenesAjustadasMixin, f
                 'placeholder': 'Departamento'
             }),
             'es_a_domicilio': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
+            'dias_maximos_reserva': forms.Select(attrs={'class': 'form-select'}),
             'horario_apertura': forms.TimeInput(attrs={
                 'class': 'form-control',
                 'type': 'time'

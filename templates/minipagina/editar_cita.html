@@ -99,8 +99,11 @@
                                    id="fecha"
                                    name="fecha"
                                    value="{{ cita.fecha_hora|date:'Y-m-d' }}"
+                                   max="{{ negocio.fecha_maxima_reserva|date:'Y-m-d' }}"
                                    required>
-                            <div class="form-text">Debe ser con al menos 24 horas de anticipación</div>
+                            <div class="form-text">
+                                Debe ser con al menos 24 horas de anticipación y hasta el {{ negocio.fecha_maxima_reserva|date:"d/m/Y" }}
+                            </div>
                         </div>
 
                         <!-- Seleccionar hora -->

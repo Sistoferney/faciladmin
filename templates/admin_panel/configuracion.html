@@ -395,6 +395,21 @@
                     </div>
 
                     <hr class="my-4">
+                    <h6 class="mb-1"><i class="bi bi-calendar-range"></i> Con cuánta anticipación pueden agendar</h6>
+                    <div class="row">
+                        <div class="col-md-4 mb-2">
+                            <label class="form-label" for="{{ form.dias_maximos_reserva.id_for_label }}">{{ form.dias_maximos_reserva.label }}</label>
+                            {{ form.dias_maximos_reserva }}
+                            {% if form.dias_maximos_reserva.errors %}
+                                <div class="text-danger small">{{ form.dias_maximos_reserva.errors }}</div>
+                            {% endif %}
+                        </div>
+                    </div>
+                    <p class="small text-muted mb-0">
+                        {{ form.dias_maximos_reserva.help_text }}. Tú puedes agendar cualquier fecha desde el panel.
+                    </p>
+
+                    <hr class="my-4">
                     <h6 class="mb-1"><i class="bi bi-cup-hot"></i> Hora de almuerzo</h6>
                     <p class="small text-muted mb-3">
                         En esta franja tus clientes no podrán agendar, para que tú o tu equipo puedan almorzar.
@@ -817,7 +832,7 @@ document.addEventListener('DOMContentLoaded', function() {
                  'direccion', 'ciudad', 'estado', 'es_a_domicilio', 'esta_activo', 'acepta_reservas_online'],
         'personalizacion': ['logo', 'imagen_portada', 'color_primario', 'color_secundario', 'usar_degradado'],
         'horarios': ['horario_apertura', 'horario_cierre', 'dia_lunes', 'dia_martes', 'dia_miercoles', 'dia_jueves', 'dia_viernes', 'dia_sabado', 'dia_domingo',
-                     'almuerzo_desde', 'almuerzo_hasta'],
+                     'almuerzo_desde', 'almuerzo_hasta', 'dias_maximos_reserva'],
         'abonos': ['requiere_abono', 'porcentaje_abono', 'monto_abono_fijo',
                    'banco', 'numero_cuenta', 'clabe', 'titular_cuenta',
                    'nequi', 'daviplata', 'llave_breb', 'qr_pago'],

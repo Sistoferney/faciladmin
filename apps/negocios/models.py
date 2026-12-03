@@ -83,6 +83,20 @@ class Negocio(models.Model):
     # Horarios de atención
     horario_apertura = models.TimeField('Hora de apertura', null=True, blank=True)
     horario_cierre = models.TimeField('Hora de cierre', null=True, blank=True)
+
+    # Hasta cuántos días adelante pueden agendar los clientes desde la vitrina
+    # (el dueño puede agendar cualquier fecha desde el panel)
+    DIAS_MAXIMOS_RESERVA = [
+        (7, '1 semana'),
+        (15, '15 días'),
+        (30, '1 mes'),
+        (60, '2 meses'),
+        (90, '3 meses'),
+    ]
+    dias_maximos_reserva = models.PositiveSmallIntegerField(
+        'Los clientes pueden agendar hasta', choices=DIAS_MAXIMOS_RESERVA, default=30,
+        help_text='Desde hoy: así las citas no quedan tan lejos que se olviden o choquen con cambios de horario',
+    )
     dias_atencion = models.CharField(
         'Días de atención',
         max_length=200,
@@ -246,6 +260,12 @@ class Negocio(models.Model):
     @property
     def color_acento_rgb(self):
         return ', '.join(str(canal) for canal in a_rgb(self.color_acento))
+
+    @property
+    def fecha_maxima_reserva(self):
+        """Último día que un cliente puede elegir al agendar desde la vitrina"""
+        from datetime import timedelta
+        return timezone.localdate() + timedelta(days=self.dias_maximos_reserva)
 
     @property
     def url_publica(self):

@@ -88,6 +88,16 @@ def _aviso_cita_hoy(citas_futuras):
     return None
 
 
+def _es_dueno(request, negocio):
+    """El dueño (o el administrador de facilacces) no tiene límite de fechas"""
+    usuario = request.user
+    return usuario.is_authenticated and (usuario.is_superuser or negocio.administrador_id == usuario.id)
+
+
+def _mensaje_fuera_de_plazo(negocio):
+    return f'Puedes agendar hasta el {negocio.fecha_maxima_reserva.strftime("%d/%m/%Y")}. Elige una fecha más cercana.'
+
+
 def _cliente_puede_gestionar(request, cita):
     """
     Verifica que la cita pertenezca al cliente identificado en esta sesión.
@@ -214,6 +224,10 @@ def agendar_cita(request, slug):
                 )
             except ValueError:
                 messages.error(request, 'La fecha u hora seleccionada no es válida.')
+                return redirect('public:agendar', slug=slug)
+
+            if fecha_hora.date() > negocio.fecha_maxima_reserva:
+                messages.error(request, _mensaje_fuera_de_plazo(negocio))
                 return redirect('public:agendar', slug=slug)
 
             with transaction.atomic():
@@ -381,6 +395,10 @@ def disponibilidad_api(request, slug):
             # Al mover su cita, el cliente ve las horas de su mismo especialista
             especialista = especialista or especialista_de_peticion(negocio, cita.especialista_id, servicio)
 
+    # Más allá del límite de días no hay horas para los clientes (el dueño sí las ve)
+    if fecha_obj > negocio.fecha_maxima_reserva and not _es_dueno(request, negocio):
+        return JsonResponse({'horarios': [], 'fuera_de_plazo': True})
+
     horarios = horarios_disponibles(
         negocio, fecha_obj, servicio.duracion_minutos, excluir_cita_id=excluir_cita_id,
         especialista=especialista, servicio=servicio,
@@ -414,16 +432,17 @@ def fechas_disponibles_api(request, slug):
     hoy = timezone.localdate()
 
     especialista = especialista_de_peticion(negocio, request.GET.get('especialista'), servicio)
+    fecha_maxima = negocio.fecha_maxima_reserva
     fechas_con_disponibilidad = []
     for dia in range(dias_mes):
         fecha = primer_dia + timedelta(days=dia)
-        if fecha < hoy:
+        if fecha < hoy or fecha > fecha_maxima:
             continue
         if horarios_disponibles(negocio, fecha, servicio.duracion_minutos,
                                 especialista=especialista, servicio=servicio):
             fechas_con_disponibilidad.append(fecha.isoformat())
 
-    return JsonResponse({'fechas': fechas_con_disponibilidad})
+    return JsonResponse({'fechas': fechas_con_disponibilidad, 'fecha_maxima': fecha_maxima.isoformat()})
 
 
 def _datos_especialista(especialista):
@@ -696,6 +715,10 @@ def editar_cita_cliente(request, slug, cita_id):
                 )
             except ValueError:
                 messages.error(request, 'La fecha u hora seleccionada no es válida.')
+                return redirect('public:editar_cita_cliente', slug=slug, cita_id=cita_id)
+
+            if nueva_fecha_hora.date() > negocio.fecha_maxima_reserva:
+                messages.error(request, _mensaje_fuera_de_plazo(negocio))
                 return redirect('public:editar_cita_cliente', slug=slug, cita_id=cita_id)
 
             # Validar que la nueva fecha sea futura y con más de 24 horas
