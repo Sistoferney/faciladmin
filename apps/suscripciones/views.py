@@ -154,7 +154,7 @@ def _enviar_activacion(request, registro):
 
 
 # WhatsApp de soporte de facilacces
-WHATSAPP_SOPORTE = '573007794375'
+WHATSAPP_SOPORTE = '573217278171'
 
 
 def _enviar_bienvenida(request, registro, usuario, nombre_negocio, suscripcion):
@@ -169,7 +169,7 @@ def _enviar_bienvenida(request, registro, usuario, nombre_negocio, suscripcion):
         'fin_prueba': timezone.localtime(suscripcion.fecha_fin).strftime('%d/%m/%Y'),
         'enlace_panel': request.build_absolute_uri(reverse('core:dashboard_redirect')),
         'whatsapp_soporte': WHATSAPP_SOPORTE,
-        'whatsapp_soporte_legible': '+57 300 779 4375',
+        'whatsapp_soporte_legible': '+57 321 727 8171',
     }
     correo = EmailMultiAlternatives(
         subject='Tu cuenta de facilacces está lista',
