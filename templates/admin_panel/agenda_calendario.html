@@ -406,6 +406,7 @@
             {% if varios_especialistas %}
             <form method="get" class="mt-2 d-flex align-items-center gap-2">
                 <input type="hidden" name="fecha" value="{{ fecha_referencia|date:'Y-m-d' }}">
+                {% if ver_canceladas %}<input type="hidden" name="canceladas" value="1">{% endif %}
                 <label for="filtro-especialista" class="small text-muted mb-0">Ver agenda de</label>
                 <select id="filtro-especialista" name="especialista" class="form-select form-select-sm" style="max-width: 220px;" onchange="this.form.submit()">
                     <option value="">Todos los especialistas</option>
@@ -418,13 +419,13 @@
         </div>
         <div class="col-md-6 text-end">
             <div class="btn-group" role="group">
-                <a href="?fecha={{ semana_anterior|date:'Y-m-d' }}{% if especialista_filtro %}&especialista={{ especialista_filtro.id }}{% endif %}" class="week-nav-btn">
+                <a href="?fecha={{ semana_anterior|date:'Y-m-d' }}{% if especialista_filtro %}&especialista={{ especialista_filtro.id }}{% endif %}{% if ver_canceladas %}&canceladas=1{% endif %}" class="week-nav-btn">
                     <i class="bi bi-chevron-left"></i> Anterior
                 </a>
-                <a href="?fecha={{ fecha_hoy|date:'Y-m-d' }}{% if especialista_filtro %}&especialista={{ especialista_filtro.id }}{% endif %}" class="week-nav-btn">
+                <a href="?fecha={{ fecha_hoy|date:'Y-m-d' }}{% if especialista_filtro %}&especialista={{ especialista_filtro.id }}{% endif %}{% if ver_canceladas %}&canceladas=1{% endif %}" class="week-nav-btn">
                     Hoy
                 </a>
-                <a href="?fecha={{ semana_siguiente|date:'Y-m-d' }}{% if especialista_filtro %}&especialista={{ especialista_filtro.id }}{% endif %}" class="week-nav-btn">
+                <a href="?fecha={{ semana_siguiente|date:'Y-m-d' }}{% if especialista_filtro %}&especialista={{ especialista_filtro.id }}{% endif %}{% if ver_canceladas %}&canceladas=1{% endif %}" class="week-nav-btn">
                     Siguiente <i class="bi bi-chevron-right"></i>
                 </a>
             </div>
@@ -464,6 +465,16 @@
             </div>
         </div>
     </div>
+    {% if stats.canceladas %}
+    <p class="small text-muted mt-2 mb-0 text-end">
+        {% if ver_canceladas %}
+        Mostrando también las canceladas ·
+        <a href="?fecha={{ fecha_referencia|date:'Y-m-d' }}{% if especialista_filtro %}&especialista={{ especialista_filtro.id }}{% endif %}">Ocultar canceladas</a>
+        {% else %}
+        <a href="?fecha={{ fecha_referencia|date:'Y-m-d' }}{% if especialista_filtro %}&especialista={{ especialista_filtro.id }}{% endif %}&canceladas=1">Ver canceladas ({{ stats.canceladas }})</a>
+        {% endif %}
+    </p>
+    {% endif %}
 </div>
 
 <!-- Calendario Grid -->

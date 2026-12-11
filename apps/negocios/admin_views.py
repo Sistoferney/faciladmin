@@ -238,6 +238,14 @@ def agenda_admin(request, slug):
         fecha_hora__lte=fecha_fin_semana
     ).select_related('cliente', 'servicio', 'abono', 'especialista').order_by('fecha_hora')
 
+    # Las canceladas no se dibujan: si el cliente vuelve a agendar a la misma
+    # hora, la nueva quedaba junto a la cancelada y se confundían. Se conservan
+    # (historial del cliente) y se pueden ver con ?canceladas=1
+    ver_canceladas = request.GET.get('canceladas') == '1'
+    canceladas_semana = citas_semana.filter(estado='cancelada')
+    if not ver_canceladas:
+        citas_semana = citas_semana.exclude(estado='cancelada')
+
     # Con varios especialistas: ver la agenda de uno (sus citas, las que no
     # tienen especialista asignado y los bloqueos suyos o de todo el negocio)
     from .disponibilidad import especialistas_activos, MINIMO_ESPECIALISTAS
@@ -247,6 +255,7 @@ def agenda_admin(request, slug):
     especialista_filtro = next((e for e in especialistas if str(e.id) == filtro), None) if varios_especialistas else None
     if especialista_filtro:
         citas_semana = citas_semana.filter(Q(especialista=especialista_filtro) | Q(especialista__isnull=True))
+        canceladas_semana = canceladas_semana.filter(Q(especialista=especialista_filtro) | Q(especialista__isnull=True))
 
     # Bloques de 30 minutos: el horario del negocio (y 2 horas después del
     # cierre), ampliado si hay citas por fuera (las que el dueño agenda en
@@ -405,11 +414,11 @@ def agenda_admin(request, slug):
 
     # Estadísticas de la semana
     stats = {
-        'total': citas_semana.count(),
+        'total': citas_semana.exclude(estado='cancelada').count(),
         'confirmadas': citas_semana.filter(estado='confirmada').count(),
         'pendientes': citas_semana.filter(estado='pendiente_abono').count(),
         'completadas': citas_semana.filter(estado='completada').count(),
-        'canceladas': citas_semana.filter(estado='cancelada').count(),
+        'canceladas': canceladas_semana.count(),
     }
 
     # Navegación de semanas
@@ -434,6 +443,7 @@ def agenda_admin(request, slug):
         'varios_especialistas': varios_especialistas,
         'especialistas': especialistas,
         'especialista_filtro': especialista_filtro,
+        'ver_canceladas': ver_canceladas,
         'especialistas_json': [{'id': e.id, 'nombre': e.nombre} for e in especialistas],
     }
 
