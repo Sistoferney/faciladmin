@@ -157,6 +157,12 @@
     function pesos(valor) {
         return '$' + Math.round(valor).toLocaleString('es-CO');
     }
+    // "16:00" + 90 -> "17:30"
+    function sumarMinutos(hora, minutos) {
+        const [hh, mm] = hora.split(':').map(Number);
+        const total = hh * 60 + mm + Number(minutos);
+        return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
+    }
     function duracionTexto(minutos) {
         const h = Math.floor(minutos / 60), m = minutos % 60;
         return !h ? `${m} min` : (m ? `${h} h ${m} min` : `${h} h`);
@@ -331,7 +337,9 @@
             if (!horarios.length) {
                 hora.innerHTML = '<option value="">Sin horas libres</option>';
             }
-            horarios.forEach((h) => hora.add(new Option(hora12(h), h, false, h === horaElegida)));
+            // Cada hora con el rango que ocupa la cita: "4:00 p. m. – 5:30 p. m."
+            const minutos = opcionesElegidas().reduce((t, o) => t + Number(o.dataset.duracion), 0);
+            horarios.forEach((h) => hora.add(new Option(`${hora12(h)} – ${hora12(sumarMinutos(h, minutos))}`, h, false, h === horaElegida)));
             if (horaElegida && !horarios.includes(horaElegida) && !forzar.checked) {
                 avisoHora.querySelector('[data-texto]').textContent =
                     `A las ${hora12(horaElegida)} no cabe esta cita (se cruza con otra cita, un bloqueo, el almuerzo o el horario). Elige otra hora.`;
