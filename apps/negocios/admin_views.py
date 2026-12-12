@@ -138,13 +138,16 @@ def dashboard_admin(request, slug):
     ).order_by('fecha_hora')[:10]
 
     # Ingresos del mes (de citas completadas)
-    ingresos_mes = Cita.objects.filter(
+    completadas_mes = Cita.objects.filter(
         negocio=negocio,
         estado='completada',
         fecha_hora__date__gte=inicio_mes
-    ).aggregate(
-        total=Sum('servicio__precio')
-    )['total'] or 0
+    )
+    ingresos_mes = (completadas_mes.aggregate(total=Sum('servicio__precio'))['total'] or 0) + (
+        # Los demás servicios de los paquetes
+        Cita.servicios_extra.through.objects.filter(cita__in=completadas_mes)
+        .aggregate(total=Sum('servicio__precio'))['total'] or 0
+    )
 
     # Abonos pendientes de confirmar
     abonos_pendientes = Abono.objects.filter(
@@ -236,7 +239,9 @@ def agenda_admin(request, slug):
         negocio=negocio,
         fecha_hora__gte=fecha_inicio_semana,
         fecha_hora__lte=fecha_fin_semana
-    ).select_related('cliente', 'servicio', 'abono', 'especialista').order_by('fecha_hora')
+    ).select_related('cliente', 'servicio', 'abono', 'especialista').prefetch_related(
+        'servicios_extra'
+    ).order_by('fecha_hora')
 
     # Las canceladas no se dibujan: si el cliente vuelve a agendar a la misma
     # hora, la nueva quedaba junto a la cancelada y se confundían. Se conservan
@@ -315,7 +320,7 @@ def agenda_admin(request, slug):
         cita_data = {
             'id': cita.id,
             'cliente': cita.cliente.nombre,
-            'servicio': cita.servicio.nombre,
+            'servicio': cita.servicios_texto,
             'estado': cita.estado,
             'hora': fecha_hora_local.strftime('%H:%M'),
             'hora_texto': hora_12(fecha_hora_local),
@@ -328,7 +333,7 @@ def agenda_admin(request, slug):
             'cliente_id': cita.cliente_id,
             'observaciones': cita.observaciones,
             # Completada sin anotar lo que se hizo, en un servicio que lo pide
-            'falta_anotar': cita.estado == 'completada' and cita.servicio.pedir_observaciones and not cita.observaciones,
+            'falta_anotar': cita.estado == 'completada' and any(s.pedir_observaciones for s in cita.servicios) and not cita.observaciones,
             'ultima_vez': ultimas[cita.id].resumen_observaciones() if cita.id in ultimas else None,
         }
 
@@ -350,7 +355,7 @@ def agenda_admin(request, slug):
                 # Marcar este slot como continuación de la cita anterior
                 calendario_grid[celda_key]['citas'].append({
                     **cita_data,
-                    'servicio': f"(Continuación) {cita.servicio.nombre}",
+                    'servicio': f"(Continuación) {cita.servicios_texto}",
                     'es_continuacion': True,
                 })
 
@@ -715,7 +720,7 @@ def servicio_eliminar(request, slug, servicio_id):
 
     if request.method == 'POST':
         nombre = servicio.nombre
-        if servicio.citas.exists():
+        if servicio.citas.exists() or servicio.citas_extra.exists():
             servicio.esta_activo = False
             servicio.save(update_fields=['esta_activo'])
             messages.success(request, f'Servicio "{nombre}" desactivado (se conserva su historial de citas).')
@@ -1355,7 +1360,10 @@ DIAS_MINIMOS_ABONO = 2
 
 
 def _puede_pedir_abono(servicio, fecha_hora):
-    return servicio.requiere_pago_abono and fecha_hora - timedelta(days=DIAS_MINIMOS_ABONO) > timezone.now()
+    """Algún servicio (o paquete) lleva abono y faltan al menos 2 días"""
+    from .disponibilidad import como_lista
+    return (any(s.requiere_pago_abono for s in como_lista(servicio))
+            and fecha_hora - timedelta(days=DIAS_MINIMOS_ABONO) > timezone.now())
 
 
 @admin_required
@@ -1429,9 +1437,10 @@ def cita_nueva(request, slug):
     from datetime import datetime
     from django.db import transaction
     from apps.authentication.telefonos import normalizar_telefono
+    from apps.citas.models import monto_abono_de
     from .disponibilidad import (
-        elegir_especialista, especialistas_activos, especialistas_para, resolver_especialista,
-        tiene_varios_especialistas,
+        MAX_SERVICIOS_PAQUETE, duracion_de, elegir_especialista, especialistas_activos, especialistas_para,
+        resolver_especialista, servicios_de_peticion, tiene_varios_especialistas,
     )
 
     negocio = get_object_or_404(Negocio, slug=slug)
@@ -1442,6 +1451,8 @@ def cita_nueva(request, slug):
         'telefono': datos.get('telefono', '').strip(),
         'nombre': datos.get('nombre', '').strip(),
         'servicio': datos.get('servicio', ''),
+        # Uno o varios (paquete): un selector por servicio
+        'servicios': [v for v in datos.getlist('servicio') if v.isdigit()],
         'fecha': datos.get('fecha', '') or timezone.localdate().isoformat(),
         'hora': datos.get('hora', ''),
         'notas': datos.get('notas', '').strip(),
@@ -1461,6 +1472,7 @@ def cita_nueva(request, slug):
             'servicios': servicios,
             'form': form,
             'dias_minimos_abono': DIAS_MINIMOS_ABONO,
+            'max_servicios_paquete': MAX_SERVICIOS_PAQUETE,
             'varios_especialistas': varios,
             'especialistas': [
                 {'id': e.id, 'nombre': e.nombre, 'servicios': [s.id for s in e.servicios.all()]}
@@ -1474,9 +1486,10 @@ def cita_nueva(request, slug):
     telefono = normalizar_telefono(form['telefono'])
     if not telefono:
         return mostrar('El número de celular no es válido.')
-    servicio = servicios.filter(id=form['servicio']).first() if form['servicio'].isdigit() else None
-    if not servicio:
+    paquete = servicios_de_peticion(negocio, ','.join(form['servicios']))
+    if not paquete:
         return mostrar('Selecciona un servicio.')
+    servicio = paquete[0]
     hora = form['hora_libre'] if form['forzar'] else form['hora']
     try:
         fecha_hora = timezone.make_aware(datetime.strptime(f"{form['fecha']} {hora}", '%Y-%m-%d %H:%M'))
@@ -1493,15 +1506,15 @@ def cita_nueva(request, slug):
             if varios:
                 elegido = form['especialista']
                 especialista = next(
-                    (e for e in especialistas_para(negocio, servicio) if str(e.id) == elegido), None
-                ) if elegido.isdigit() else elegir_especialista(negocio, fecha_hora, servicio.duracion_minutos, servicio)
+                    (e for e in especialistas_para(negocio, paquete) if str(e.id) == elegido), None
+                ) if elegido.isdigit() else elegir_especialista(negocio, fecha_hora, duracion_de(paquete), paquete)
                 if especialista is None:
                     return mostrar('A esa hora nadie está libre: elige con quién va la cita.')
             else:
                 activos = especialistas_activos(negocio)
                 especialista = activos[0] if len(activos) == 1 else None
         else:
-            disponible, especialista = resolver_especialista(negocio, fecha_hora, servicio, form['especialista'])
+            disponible, especialista = resolver_especialista(negocio, fecha_hora, paquete, form['especialista'])
             if not disponible:
                 return mostrar(
                     'Ese horario ya no está disponible para este servicio. Elige otra hora, '
@@ -1519,22 +1532,24 @@ def cita_nueva(request, slug):
             # Estaba dado de baja y volvió a pedir cita
             cliente.reactivar()
 
-        exige_abono = form['pedir_abono'] and _puede_pedir_abono(servicio, fecha_hora)
+        exige_abono = form['pedir_abono'] and _puede_pedir_abono(paquete, fecha_hora)
         cita = Cita.objects.create(
             negocio=negocio,
             cliente=cliente,
             servicio=servicio,
             fecha_hora=fecha_hora,
-            duracion_minutos=servicio.duracion_minutos,
+            duracion_minutos=duracion_de(paquete),
             estado='pendiente_abono' if exige_abono else 'confirmada',
             origen='manual',
             especialista=especialista,
             notas_internas=form['notas'],
+            fecha_limite_abono=fecha_hora - timedelta(days=2) if exige_abono else None,
         )
+        cita.servicios_extra.set(paquete[1:])
         if exige_abono:
             Abono.objects.create(
                 cita=cita,
-                monto=servicio.precio_abono,
+                monto=monto_abono_de(paquete),
                 metodo_pago='transferencia',
                 estado='pendiente',
                 fecha_limite=cita.fecha_limite_abono,
@@ -1789,7 +1804,7 @@ def cita_asignar_especialista(request, slug, cita_id):
     if request.method != 'POST':
         return redirect(volver)
 
-    nuevo = especialista_de_peticion(negocio, request.POST.get('especialista'), cita.servicio)
+    nuevo = especialista_de_peticion(negocio, request.POST.get('especialista'), cita.servicios)
     if nuevo is None:
         messages.error(request, 'Elige un especialista que haga este servicio.')
     elif not esta_disponible(negocio, cita.fecha_hora, cita.duracion_minutos,

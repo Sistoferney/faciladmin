@@ -195,6 +195,13 @@
             font-size: 0.9rem;
         }
 
+        /* Varios servicios: casilla en cada tarjeta y total del paquete */
+        .service-card .service-check { display: inline-grid; place-items: center; width: 22px; height: 22px; margin-right: .5rem; vertical-align: -4px; border: 2px solid #ced4da; border-radius: 6px; color: transparent; font-size: .9rem; transition: all .2s; }
+        .service-card.selected .service-check { background: var(--negocio-acento); border-color: var(--negocio-acento); color: #fff; }
+        .paquete-resumen { position: sticky; bottom: 0; margin-top: .5rem; padding: .75rem 1rem; border-radius: 12px; background: var(--negocio-acento); color: #fff; font-weight: 600; text-align: center; }
+        .paquete-resumen[hidden], .coordinar-box[hidden] { display: none; }
+        .coordinar-box { margin-top: 1rem; padding: 1rem; border: 1px dashed #ced4da; border-radius: 12px; text-align: center; }
+
         /* Calendar */
         .calendar-container {
             max-width: 600px;
@@ -589,23 +596,25 @@
                             <small class="text-muted">Vas a agendar</small>
                             <div class="servicio-elegido__nombre">{{ servicio_elegido.nombre }}</div>
                         </div>
-                        <button type="button" class="btn btn-link p-0" data-cambiar-servicio>Cambiar servicio</button>
+                        <button type="button" class="btn btn-link p-0" data-cambiar-servicio>Cambiar o agregar servicios</button>
                     </div>
                     {% endif %}
                     <div data-lista-servicios>
-                    <h4 class="mb-4">Selecciona un Servicio</h4>
+                    <h4 class="mb-1">Selecciona tus servicios</h4>
+                    <p class="text-muted small mb-4">Puedes elegir varios: los hacemos en la misma cita, uno tras otro.</p>
                     <div class="services-list">
                         {% for servicio in servicios %}
                         <div class="service-card"
                              data-service-id="{{ servicio.id }}"
                              data-service-name="{{ servicio.nombre }}"
                              data-service-price="{{ servicio.precio|pesos }}"
+                             data-service-price-raw="{{ servicio.precio|floatformat:0 }}"
                              data-service-duration="{{ servicio.duracion_minutos }}"
                              data-requires-contact="{{ servicio.requiere_contacto_directo|yesno:'true,false' }}">
                             <div class="d-flex justify-content-between align-items-center">
                                 <div>
                                     <div class="service-name">
-                                        {{ servicio.nombre }}
+                                        {% if not servicio.requiere_contacto_directo %}<span class="service-check" aria-hidden="true"><i class="bi bi-check-lg"></i></span>{% endif %}{{ servicio.nombre }}
                                         {% if servicio.requiere_contacto_directo %}
                                         <span class="badge bg-info ms-2"><i class="bi bi-telephone"></i> Requiere coordinación</span>
                                         {% endif %}
@@ -623,6 +632,8 @@
                         {% endfor %}
                     </div>
                     </div>
+                    <!-- Total cuando se eligen varios servicios -->
+                    <div id="paqueteResumen" class="paquete-resumen" hidden></div>
                     <input type="hidden" name="servicio" id="selectedService">
 
                     {% if varios_especialistas %}
@@ -630,6 +641,12 @@
                     <div id="especialistasBox" class="mt-4" style="display: none;">
                         <h5 class="mb-3">¿Con quién quieres tu cita?</h5>
                         <div class="especialistas-list" id="especialistasList"></div>
+                        <!-- Nadie hace todos los servicios elegidos -->
+                        <div id="sinEspecialista" class="coordinar-box" hidden>
+                            <p class="mb-2">Ninguna persona del equipo hace todos estos servicios en una misma cita.</p>
+                            <p class="text-muted small mb-3">Quita alguno o escríbenos para coordinarlo.</p>
+                            <a href="#" class="btn btn-success" data-coordinar target="_blank" rel="noopener"><i class="bi bi-whatsapp"></i> Escríbenos por WhatsApp</a>
+                        </div>
                     </div>
                     {% endif %}
                     <input type="hidden" name="especialista" id="selectedEspecialista">
@@ -689,6 +706,12 @@
                         </div>
                         <div class="calendar-grid" id="calendar"></div>
                     </div>
+                    <!-- El mes no tiene espacio para lo elegido -->
+                    <div id="sinFechas" class="coordinar-box" hidden>
+                        <p class="mb-2">Este mes no hay un espacio libre de <strong data-duracion-paquete></strong> para lo que elegiste.</p>
+                        <p class="text-muted small mb-3">Mira el mes siguiente o escríbenos y te ayudamos a encontrar un horario.</p>
+                        <a href="#" class="btn btn-success" data-coordinar target="_blank" rel="noopener"><i class="bi bi-whatsapp"></i> Escríbenos por WhatsApp</a>
+                    </div>
                     <p class="text-center text-muted small mt-3 mb-0">
                         <i class="bi bi-info-circle"></i>
                         Puedes agendar hasta el {{ negocio.fecha_maxima_reserva|date:"j \d\e F" }}.
@@ -716,6 +739,8 @@
                             <button type="button" class="btn btn-secondary-custom" onclick="goToStep(3)">
                                 Seleccionar Otra Fecha
                             </button>
+                            <p class="small text-muted mt-3 mb-2">¿Necesitas este día? Escríbenos y lo coordinamos.</p>
+                            <a href="#" class="btn btn-success" data-coordinar target="_blank" rel="noopener"><i class="bi bi-whatsapp"></i> Escríbenos por WhatsApp</a>
                         </div>
                     </div>
                     <p class="text-center mt-3 verTodosBox" style="display: none;">
@@ -824,6 +849,41 @@
         let selectedTime = null;
         let currentMonth = new Date();
         let fechasDisponibles = []; // Almacena las fechas con disponibilidad
+        let fechasCargadas = false; // ya se consultó el mes para lo elegido
+
+        // Varios servicios en una misma cita (paquete): se suman los minutos
+        const MAX_SERVICIOS = {{ max_servicios_paquete }};
+        const WHATSAPP_NEGOCIO = "{% whatsapp_negocio negocio %}";
+
+        function pesos(valor) {
+            return '$' + Math.round(valor).toLocaleString('es-CO');
+        }
+
+        // 95 -> "1 h 35 min"
+        function duracionTexto(minutos) {
+            const h = Math.floor(minutos / 60), m = minutos % 60;
+            if (!h) return `${m} min`;
+            return m ? `${h} h ${m} min` : `${h} h`;
+        }
+
+        // Enlace a WhatsApp con lo elegido, para coordinar con el negocio
+        // cuando no hay espacio o nadie hace todos los servicios juntos
+        function actualizarEnlacesCoordinar() {
+            if (!selectedService) return;
+            let mensaje = `Hola, quiero agendar *${selectedService.name}* (${duracionTexto(selectedService.duration)})`;
+            if (selectedDate) {
+                const dia = new Date(selectedDate + 'T00:00:00').toLocaleDateString('es-CO', { weekday: 'long', day: 'numeric', month: 'long' });
+                mensaje += ` para el ${dia}`;
+            }
+            mensaje += ', pero no encontré un horario disponible. ¿Me ayudan a coordinarlo?';
+            document.querySelectorAll('[data-coordinar]').forEach((a) => {
+                a.href = `${WHATSAPP_NEGOCIO}?text=${encodeURIComponent(mensaje)}`;
+                a.hidden = !WHATSAPP_NEGOCIO;
+            });
+            document.querySelectorAll('[data-duracion-paquete]').forEach((el) => {
+                el.textContent = duracionTexto(selectedService.duration);
+            });
+        }
 
         // Servicio elegido desde su botón "Agendar" en la mini-página: no se
         // vuelve a preguntar (con varios especialistas el paso 2 solo pide con quién)
@@ -860,32 +920,67 @@
             return servicioFijo && !VARIOS_ESPECIALISTAS;
         }
 
-        // Service Selection
+        // Service Selection: se pueden marcar varios (paquete). Un servicio que
+        // se coordina directamente con el negocio va solo.
         function setupServiceSelection() {
-            const serviceCards = document.querySelectorAll('.service-card');
+            const serviceCards = [...document.querySelectorAll('.service-card')];
             serviceCards.forEach(card => {
                 card.addEventListener('click', function() {
-                    serviceCards.forEach(c => c.classList.remove('selected'));
-                    this.classList.add('selected');
-                    selectedService = {
-                        id: this.dataset.serviceId,
-                        name: this.dataset.serviceName,
-                        price: this.dataset.servicePrice,
-                        duration: this.dataset.serviceDuration,
-                        requiresContact: this.dataset.requiresContact === 'true'
-                    };
-                    document.getElementById('selectedService').value = selectedService.id;
-                    selectedDate = null;
-                    selectedTime = null;
-                    if (VARIOS_ESPECIALISTAS) {
-                        mostrarEspecialistas();
-                        return;  // las fechas se cargan al elegir con quién
+                    if (this.dataset.requiresContact === 'true') {
+                        serviceCards.forEach(c => c.classList.remove('selected'));
+                        this.classList.add('selected');
+                    } else {
+                        serviceCards.filter(c => c.dataset.requiresContact === 'true').forEach(c => c.classList.remove('selected'));
+                        const elegidos = serviceCards.filter(c => c.classList.contains('selected'));
+                        if (!this.classList.contains('selected') && elegidos.length >= MAX_SERVICIOS) {
+                            alert(`Puedes elegir hasta ${MAX_SERVICIOS} servicios en una misma cita.`);
+                            return;
+                        }
+                        this.classList.toggle('selected');
                     }
-
-                    // Cargar fechas disponibles cuando se selecciona un servicio
-                    loadFechasDisponibles();
+                    actualizarSeleccion(serviceCards.filter(c => c.classList.contains('selected')));
                 });
             });
+        }
+
+        function actualizarSeleccion(elegidos) {
+            const resumen = document.getElementById('paqueteResumen');
+            selectedDate = null;
+            selectedTime = null;
+            fechasDisponibles = [];
+            fechasCargadas = false;
+            document.getElementById('sinFechas').hidden = true;
+            if (!elegidos.length) {
+                selectedService = null;
+                document.getElementById('selectedService').value = '';
+                resumen.hidden = true;
+                const box = document.getElementById('especialistasBox');
+                if (box) box.style.display = 'none';
+                renderCalendar();
+                return;
+            }
+            const duracion = elegidos.reduce((total, c) => total + Number(c.dataset.serviceDuration), 0);
+            const precio = elegidos.reduce((total, c) => total + Number(c.dataset.servicePriceRaw), 0);
+            selectedService = {
+                id: elegidos.map(c => c.dataset.serviceId).join(','),
+                ids: elegidos.map(c => Number(c.dataset.serviceId)),
+                name: elegidos.map(c => c.dataset.serviceName).join(' + '),
+                price: elegidos.length > 1 ? pesos(precio) : elegidos[0].dataset.servicePrice,
+                duration: duracion,
+                requiresContact: elegidos.some(c => c.dataset.requiresContact === 'true')
+            };
+            document.getElementById('selectedService').value = selectedService.id;
+            resumen.hidden = elegidos.length < 2;
+            resumen.textContent = `${elegidos.length} servicios · ${duracionTexto(duracion)} · ${selectedService.price}`;
+            actualizarEnlacesCoordinar();
+            renderCalendar();
+            if (VARIOS_ESPECIALISTAS) {
+                mostrarEspecialistas();
+                return;  // las fechas se cargan al elegir con quién
+            }
+
+            // Cargar fechas disponibles para lo elegido
+            loadFechasDisponibles();
         }
 
         // ---- Especialistas ----
@@ -925,16 +1020,20 @@
             return card;
         }
 
-        function quienesHacen(servicioId) {
-            const id = Number(servicioId);
-            return ESPECIALISTAS.filter((e) => !e.servicios.length || e.servicios.includes(id));
+        // Quienes hacen todos los servicios elegidos (un paquete lo atiende una persona)
+        function quienesHacen(ids) {
+            return ESPECIALISTAS.filter((e) => !e.servicios.length || ids.every((id) => e.servicios.includes(id)));
         }
 
         function mostrarEspecialistas() {
             const lista = document.getElementById('especialistasList');
             lista.innerHTML = '';
-            lista.appendChild(tarjetaEspecialista({ id: CUALQUIERA, nombre: 'Me da igual', cargo: 'El primero disponible' }));
-            quienesHacen(selectedService.id).forEach((e) => lista.appendChild(tarjetaEspecialista(e)));
+            const pueden = quienesHacen(selectedService.ids);
+            document.getElementById('sinEspecialista').hidden = pueden.length > 0;
+            if (pueden.length) {
+                lista.appendChild(tarjetaEspecialista({ id: CUALQUIERA, nombre: 'Me da igual', cargo: 'El primero disponible' }));
+            }
+            pueden.forEach((e) => lista.appendChild(tarjetaEspecialista(e)));
             selectedEspecialista = null;
             document.getElementById('selectedEspecialista').value = '';
             document.getElementById('especialistasBox').style.display = 'block';
@@ -1013,6 +1112,9 @@
                 .then(data => {
                     if (data.fechas) {
                         fechasDisponibles = data.fechas;
+                        fechasCargadas = true;
+                        // Sin ningún día con espacio: ofrecer coordinarlo por WhatsApp
+                        document.getElementById('sinFechas').hidden = data.fechas.length > 0;
                         renderCalendar(); // Re-renderizar el calendario con las fechas disponibles
                     }
                 })
@@ -1056,7 +1158,7 @@
                 const isToday = date.toDateString() === new Date().toDateString();
 
                 // Verificar si la fecha tiene disponibilidad (solo si hay un servicio seleccionado)
-                const sinDisponibilidad = selectedService && fechasDisponibles.length > 0 && !fechasDisponibles.includes(dateStr);
+                const sinDisponibilidad = selectedService && fechasCargadas && !fechasDisponibles.includes(dateStr);
 
                 let classes = 'calendar-day';
                 if (isPast || sinDisponibilidad) classes += ' disabled';
@@ -1076,6 +1178,7 @@
             element.classList.add('selected');
             selectedDate = element.dataset.date;
             document.getElementById('selectedDate').value = selectedDate;
+            actualizarEnlacesCoordinar();
 
             // Auto-avanzar al paso 4 (selección de hora)
             goToStep(4);
@@ -1196,6 +1299,10 @@
                 alert('Por favor selecciona un servicio');
                 return false;
             }
+            if (step === 2 && VARIOS_ESPECIALISTAS && !quienesHacen(selectedService.ids).length && !selectedService.requiresContact) {
+                alert('Nadie del equipo hace todos estos servicios en una misma cita. Quita alguno o escríbenos por WhatsApp.');
+                return false;
+            }
             if (step === 2 && VARIOS_ESPECIALISTAS && !selectedEspecialista && !selectedService.requiresContact) {
                 alert('Elige con quién quieres tu cita (o "Me da igual")');
                 return false;
@@ -1285,7 +1392,7 @@
             }
             document.getElementById('summaryDate').textContent = new Date(selectedDate + 'T00:00:00').toLocaleDateString('es-ES', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
             document.getElementById('summaryTime').textContent = hora12(selectedTime);
-            document.getElementById('summaryDuration').textContent = selectedService.duration + ' minutos';
+            document.getElementById('summaryDuration').textContent = duracionTexto(selectedService.duration);
             document.getElementById('summaryPrice').textContent = selectedService.price;
 
             {% if negocio.es_a_domicilio %}

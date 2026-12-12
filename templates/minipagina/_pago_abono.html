@@ -30,17 +30,17 @@ Variables: cita, negocio. Usa cita.abono.
                 <i class="bi bi-copy"></i> Copiar
             </button>
         </div>
-        {% if cita.servicio.precio > abono.monto %}
+        {% if cita.precio_total > abono.monto %}
         <div>
             <div class="small text-muted">Valor total</div>
-            <div class="h4 mb-0">{{ cita.servicio.precio|pesos }}</div>
-            <button type="button" class="btn btn-sm btn-link p-0" data-copiar="{{ cita.servicio.precio|floatformat:0 }}">
+            <div class="h4 mb-0">{{ cita.precio_total|pesos }}</div>
+            <button type="button" class="btn btn-sm btn-link p-0" data-copiar="{{ cita.precio_total|floatformat:0 }}">
                 <i class="bi bi-copy"></i> Copiar
             </button>
         </div>
         {% endif %}
     </div>
-    {% if cita.servicio.precio > abono.monto %}
+    {% if cita.precio_total > abono.monto %}
     <p class="small text-center text-muted mb-2">Puedes pagar el abono o el valor total si prefieres; lo que falte lo pagas en tu cita.</p>
     {% endif %}
     <p class="small text-center mb-3">

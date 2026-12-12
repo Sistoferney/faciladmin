@@ -47,8 +47,8 @@ Tu cita ha sido agendada exitosamente:
 
 📅 Fecha: {timezone.localtime(cita.fecha_hora).strftime('%d/%m/%Y')}
 🕐 Hora: {hora_12(cita.fecha_hora)}
-✂️ Servicio: {cita.servicio.nombre}{chr(10) + '👤 Con: ' + cita.especialista.nombre if cita.especialista else ''}
-💰 Precio: ${cita.servicio.precio}
+✂️ Servicio: {cita.servicios_texto}{chr(10) + '👤 Con: ' + cita.especialista.nombre if cita.especialista else ''}
+💰 Precio: ${cita.precio_total}
 
 📍 {negocio.nombre}
 {negocio.direccion}
@@ -152,7 +152,7 @@ Te recordamos tu cita para mañana:
 
 📅 Fecha: {timezone.localtime(cita.fecha_hora).strftime('%d/%m/%Y')}
 🕐 Hora: {hora_12(cita.fecha_hora)}
-✂️ Servicio: {cita.servicio.nombre}
+✂️ Servicio: {cita.servicios_texto}
 
 📍 {negocio.nombre}
 {negocio.direccion}
@@ -215,7 +215,7 @@ def enviar_recordatorios_2h():
 
 Te recordamos que tu cita es hoy a las {hora}.
 
-✂️ Servicio: {cita.servicio.nombre}
+✂️ Servicio: {cita.servicios_texto}
 📍 {negocio.nombre}
 {negocio.direccion}
 
@@ -258,7 +258,7 @@ def enviar_recordatorio_abono(abono_id, momento):
 Recordatorio de pago de abono para tu cita:
 
 📅 Fecha de cita: {timezone.localtime(cita.fecha_hora).strftime('%d/%m/%Y')} {hora_12(cita.fecha_hora)}
-✂️ Servicio: {cita.servicio.nombre}
+✂️ Servicio: {cita.servicios_texto}
 💰 Monto de abono: ${abono.monto}
 
 ⏰ Fecha límite: {timezone.localtime(abono.fecha_limite).strftime('%d/%m/%Y')} {hora_12(abono.fecha_limite)}
@@ -321,7 +321,7 @@ def enviar_notificacion_confirmacion_abono(cita_id):
 
 📅 Fecha: {timezone.localtime(cita.fecha_hora).strftime('%d/%m/%Y')}
 🕐 Hora: {hora_12(cita.fecha_hora)}
-✂️ Servicio: {cita.servicio.nombre}
+✂️ Servicio: {cita.servicios_texto}
 {resumen_pago}
 
 📍 {negocio.nombre}
@@ -396,7 +396,7 @@ def notificar_cambio_cita(cita_id, evento, motivo=''):
 
 📅 Fecha: {fecha.strftime('%d/%m/%Y')}
 🕐 Hora: {hora_12(fecha)}
-✂️ Servicio: {cita.servicio.nombre}
+✂️ Servicio: {cita.servicios_texto}
 
 📍 {negocio.nombre}
     """.strip()

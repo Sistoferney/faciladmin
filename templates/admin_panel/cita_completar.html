@@ -24,7 +24,7 @@
                             <i class="bi bi-person-circle"></i> {{ cita.cliente.nombre }}
                         </h5>
                         <p class="mb-2">
-                            <strong><i class="bi bi-scissors"></i> Servicio:</strong> {{ cita.servicio.nombre }}
+                            <strong><i class="bi bi-scissors"></i> Servicio:</strong> {{ cita.servicios_texto }}
                         </p>
                         <p class="mb-2">
                             <strong><i class="bi bi-calendar"></i> Fecha:</strong> {{ cita.fecha_hora|date:"d/m/Y" }}
@@ -33,7 +33,7 @@
                             <strong><i class="bi bi-clock"></i> Hora:</strong> {{ cita.fecha_hora|hora }}
                         </p>
                         <p class="mb-0">
-                            <strong><i class="bi bi-currency-dollar"></i> Precio:</strong> {{ cita.servicio.precio|pesos }}
+                            <strong><i class="bi bi-currency-dollar"></i> Precio:</strong> {{ cita.precio_total|pesos }}
                             {% if cita.monto_pagado %}
                             <br><strong><i class="bi bi-wallet2"></i> Pagado por adelantado:</strong> {{ cita.monto_pagado|pesos }}
                             {% endif %}

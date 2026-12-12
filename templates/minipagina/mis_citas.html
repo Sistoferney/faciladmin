@@ -105,7 +105,7 @@
                 <div class="card-body">
                     <div class="row align-items-center">
                         <div class="col-md-8">
-                            <h5 class="card-title mb-1">{{ cita.servicio.nombre }}</h5>
+                            <h5 class="card-title mb-1">{{ cita.servicios_texto }}</h5>
                             {% if cita.especialista %}<p class="small text-muted mb-1"><i class="bi bi-person"></i> con {{ cita.especialista.nombre }}</p>{% endif %}
                             <p class="text-muted mb-2">
                                 <i class="bi bi-calendar3"></i> {{ cita.fecha_hora|date:"d/m/Y" }} -
@@ -122,7 +122,7 @@
                                     <i class="bi bi-clock-history"></i> {{ cita.duracion_minutos }} min
                                 </span>
                                 <span class="text-muted ms-2">
-                                    {{ cita.servicio.precio|pesos }}
+                                    {{ cita.precio_total|pesos }}
                                 </span>
                             </p>
                             {% if cita.notas_cliente %}
@@ -174,7 +174,7 @@
                 <div class="card-body">
                     <div class="row align-items-center">
                         <div class="col-md-12">
-                            <h6 class="card-title mb-1">{{ cita.servicio.nombre }}</h6>
+                            <h6 class="card-title mb-1">{{ cita.servicios_texto }}</h6>
                             {% if cita.especialista %}<p class="small text-muted mb-1">con {{ cita.especialista.nombre }}</p>{% endif %}
                             <p class="text-muted small mb-1">
                                 <i class="bi bi-calendar3"></i> {{ cita.fecha_hora|date:"d/m/Y" }} -

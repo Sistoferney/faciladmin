@@ -19,8 +19,8 @@ import calendar
 import re
 from apps.core.formato import a_la_hora, hora_12, parsear_monto, pesos
 from .disponibilidad import (
-    especialista_de_peticion, especialistas_libres, especialistas_para, esta_disponible,
-    horarios_disponibles, resolver_especialista, tiene_varios_especialistas,
+    MAX_SERVICIOS_PAQUETE, duracion_de, especialista_de_peticion, especialistas_libres, especialistas_para, esta_disponible,
+    horarios_disponibles, resolver_especialista, servicios_de_peticion, tiene_varios_especialistas,
 )
 from . import novedades_cliente
 from .colores import MARCA_PRINCIPAL
@@ -28,7 +28,7 @@ from .imagenes import icono_cuadrado
 from .models import Negocio
 from apps.servicios.models import Servicio
 from apps.clientes.models import Cliente
-from apps.citas.models import Cita
+from apps.citas.models import Cita, monto_abono_de
 
 import logging
 
@@ -84,7 +84,7 @@ def _aviso_cita_hoy(citas_futuras):
     hoy = timezone.localdate()
     for cita in sorted(citas_futuras or [], key=lambda c: c.fecha_hora):
         if timezone.localtime(cita.fecha_hora).date() == hoy:
-            return f'Tu cita de {cita.servicio.nombre} es hoy {a_la_hora(cita.fecha_hora)}.'
+            return f'Tu cita de {cita.servicios_texto} es hoy {a_la_hora(cita.fecha_hora)}.'
     return None
 
 
@@ -214,8 +214,14 @@ def agendar_cita(request, slug):
                 messages.error(request, 'Por favor completa la dirección para el servicio a domicilio.')
                 return redirect('public:agendar', slug=slug)
 
-            # Obtener servicio
-            servicio = Servicio.objects.get(id=servicio_id, negocio=negocio, esta_activo=True)
+            # Uno o varios servicios (paquete: "3,5"). El primero es el principal
+            paquete = servicios_de_peticion(negocio, servicio_id)
+            if not paquete:
+                raise Servicio.DoesNotExist
+            if len(paquete) > 1 and any(s.requiere_contacto_directo for s in paquete):
+                messages.error(request, 'Uno de los servicios se coordina directamente con el negocio: agéndalo por separado.')
+                return redirect('public:agendar', slug=slug)
+            servicio = paquete[0]
 
             # Crear fecha_hora en la zona horaria local (Colombia)
             try:
@@ -240,7 +246,7 @@ def agendar_cita(request, slug):
                 # varios especialistas, también quién atiende (el elegido o,
                 # si "me da igual", el libre con menos citas ese día).
                 disponible, especialista = resolver_especialista(
-                    negocio, fecha_hora, servicio, request.POST.get('especialista')
+                    negocio, fecha_hora, paquete, request.POST.get('especialista')
                 )
                 if not disponible:
                     messages.error(request, 'El horario seleccionado ya no está disponible. Por favor elige otro.')
@@ -268,27 +274,29 @@ def agendar_cita(request, slug):
 
                 # Clientes de confianza (el dueño marcó "no exigir abono"):
                 # la cita queda confirmada sin pedir anticipo
-                exige_abono = servicio.requiere_pago_abono and not cliente.no_exigir_abono
+                exige_abono = any(s.requiere_pago_abono for s in paquete) and not cliente.no_exigir_abono
 
-                # Crear la cita
+                # Crear la cita (con un paquete, una sola cita con la duración de todos)
                 cita = Cita.objects.create(
                     negocio=negocio,
                     cliente=cliente,
                     servicio=servicio,
                     fecha_hora=fecha_hora,
-                    duracion_minutos=servicio.duracion_minutos,
+                    duracion_minutos=duracion_de(paquete),
                     estado='pendiente_abono' if exige_abono else 'confirmada',
                     origen='web',
                     especialista=especialista,
-                    notas_cliente=notas
+                    notas_cliente=notas,
+                    fecha_limite_abono=fecha_hora - timedelta(days=2) if exige_abono else None,
                 )
+                cita.servicios_extra.set(paquete[1:])
 
                 # RF-49, RF-50: Crear registro de abono si el servicio lo requiere
                 if exige_abono:
                     from apps.abonos.models import Abono
                     Abono.objects.create(
                         cita=cita,
-                        monto=servicio.precio_abono,
+                        monto=monto_abono_de(paquete),
                         metodo_pago='transferencia',  # Por defecto transferencia
                         estado='pendiente',
                         fecha_limite=cita.fecha_limite_abono
@@ -334,6 +342,7 @@ def agendar_cita(request, slug):
         'varios_especialistas': tiene_varios_especialistas(negocio),
         'especialistas': [_datos_especialista(e) for e in especialistas_para(negocio)],
         'telefono_recordado': cliente_recordado.telefono.as_e164 if cliente_recordado else '',
+        'max_servicios_paquete': MAX_SERVICIOS_PAQUETE,
         'title': f'Agendar Cita - {negocio.nombre}',
     }
 
@@ -377,11 +386,15 @@ def disponibilidad_api(request, slug):
     if not fecha or not servicio_id:
         return JsonResponse({'error': 'Faltan parámetros'}, status=400)
 
+    # Uno o varios servicios ("3,5": paquete, sus duraciones se suman)
+    servicio = servicios_de_peticion(negocio, servicio_id, solo_activos=False)
     try:
-        servicio = Servicio.objects.get(id=servicio_id, negocio=negocio)
         fecha_obj = datetime.strptime(fecha, '%Y-%m-%d').date()
-    except (Servicio.DoesNotExist, ValueError):
+    except ValueError:
+        servicio = None
+    if not servicio:
         return JsonResponse({'error': 'Parámetros inválidos'}, status=400)
+    duracion = duracion_de(servicio)
 
     # Al editar una cita, su propio horario no debe contar como ocupado.
     # Solo se acepta si la cita es del cliente identificado en esta sesión.
@@ -392,6 +405,9 @@ def disponibilidad_api(request, slug):
         cita = Cita.objects.filter(id=cita_id, negocio=negocio).first()
         if cita and _cliente_puede_gestionar(request, cita):
             excluir_cita_id = cita.id
+            if cita.es_paquete:
+                # Mover un paquete: sus servicios y su duración
+                servicio, duracion = cita.servicios, cita.duracion_minutos
             # Al mover su cita, el cliente ve las horas de su mismo especialista
             especialista = especialista or especialista_de_peticion(negocio, cita.especialista_id, servicio)
 
@@ -400,7 +416,7 @@ def disponibilidad_api(request, slug):
         return JsonResponse({'horarios': [], 'fuera_de_plazo': True})
 
     horarios = horarios_disponibles(
-        negocio, fecha_obj, servicio.duracion_minutos, excluir_cita_id=excluir_cita_id,
+        negocio, fecha_obj, duracion, excluir_cita_id=excluir_cita_id,
         especialista=especialista, servicio=servicio,
     )
     return JsonResponse({'horarios': horarios})
@@ -422,11 +438,14 @@ def fechas_disponibles_api(request, slug):
     if not all([servicio_id, year, month]):
         return JsonResponse({'error': 'Faltan parámetros (servicio, year, month)'}, status=400)
 
+    servicio = servicios_de_peticion(negocio, servicio_id, solo_activos=False)
     try:
-        servicio = Servicio.objects.get(id=servicio_id, negocio=negocio)
         primer_dia = datetime(int(year), int(month), 1).date()
-    except (Servicio.DoesNotExist, ValueError):
+    except ValueError:
+        servicio = None
+    if not servicio:
         return JsonResponse({'error': 'Parámetros inválidos'}, status=400)
+    duracion = duracion_de(servicio)
 
     _, dias_mes = calendar.monthrange(primer_dia.year, primer_dia.month)
     hoy = timezone.localdate()
@@ -438,7 +457,7 @@ def fechas_disponibles_api(request, slug):
         fecha = primer_dia + timedelta(days=dia)
         if fecha < hoy or fecha > fecha_maxima:
             continue
-        if horarios_disponibles(negocio, fecha, servicio.duracion_minutos,
+        if horarios_disponibles(negocio, fecha, duracion,
                                 especialista=especialista, servicio=servicio):
             fechas_con_disponibilidad.append(fecha.isoformat())
 
@@ -464,15 +483,17 @@ def especialistas_disponibles_api(request, slug):
     Rate limit: 60 consultas por minuto por IP
     """
     negocio = get_object_or_404(Negocio, slug=slug, esta_activo=True)
+    servicio = servicios_de_peticion(negocio, request.GET.get('servicio'), solo_activos=False)
     try:
-        servicio = Servicio.objects.get(id=request.GET.get('servicio'), negocio=negocio)
         fecha_hora = timezone.make_aware(datetime.strptime(
             f"{request.GET.get('fecha')} {request.GET.get('hora')}", '%Y-%m-%d %H:%M'
         ))
-    except (Servicio.DoesNotExist, ValueError, TypeError):
+    except (ValueError, TypeError):
+        servicio = None
+    if not servicio:
         return JsonResponse({'error': 'Parámetros inválidos'}, status=400)
 
-    libres = especialistas_libres(negocio, fecha_hora, servicio.duracion_minutos, servicio)
+    libres = especialistas_libres(negocio, fecha_hora, duracion_de(servicio), servicio)
     return JsonResponse({'especialistas': [_datos_especialista(e) for e in libres]})
 
 
@@ -701,12 +722,16 @@ def editar_cita_cliente(request, slug, cita_id):
             notas = request.POST.get('notas', '').strip()
 
             # Validaciones básicas
-            if not all([servicio_id, fecha, hora]):
+            # En un paquete solo se mueve la fecha y hora: los servicios no cambian
+            if not all([fecha, hora]) or (not servicio_id and not cita.es_paquete):
                 messages.error(request, 'Por favor completa todos los campos obligatorios.')
                 return redirect('public:editar_cita_cliente', slug=slug, cita_id=cita_id)
 
-            # Obtener servicio
-            servicio = Servicio.objects.get(id=servicio_id, negocio=negocio, esta_activo=True)
+            if cita.es_paquete:
+                paquete = cita.servicios
+            else:
+                paquete = [Servicio.objects.get(id=servicio_id, negocio=negocio, esta_activo=True)]
+            servicio = paquete[0]
 
             # Crear nueva fecha_hora en la zona horaria local (Colombia)
             try:
@@ -735,9 +760,9 @@ def editar_cita_cliente(request, slug, cita_id):
                 # Horario de atención, bloqueos y cruces con otras citas
                 # (excluyendo esta misma cita, que se está moviendo)
                 # Mismo especialista si todavía hace el servicio; si no, quien esté libre
-                actual = especialista_de_peticion(negocio, cita.especialista_id, servicio)
+                actual = especialista_de_peticion(negocio, cita.especialista_id, paquete)
                 disponible, especialista = resolver_especialista(
-                    negocio, nueva_fecha_hora, servicio, actual and actual.id, excluir_cita_id=cita.id
+                    negocio, nueva_fecha_hora, paquete, actual and actual.id, excluir_cita_id=cita.id
                 )
                 if not disponible:
                     messages.error(request, 'El horario seleccionado no está disponible. Por favor elige otro.')
@@ -747,7 +772,7 @@ def editar_cita_cliente(request, slug, cita_id):
                 cita.especialista = especialista
                 cita.servicio = servicio
                 cita.fecha_hora = nueva_fecha_hora
-                cita.duracion_minutos = servicio.duracion_minutos
+                cita.duracion_minutos = duracion_de(paquete)
                 cita.notas_cliente = notas
                 cita.save()
 

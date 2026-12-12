@@ -40,8 +40,8 @@ def _frase(texto):
 def servicio_con(cita):
     """'Masaje' o 'Masaje con Laura' si la cita tiene especialista"""
     if cita.especialista_id and cita.especialista:
-        return f'{cita.servicio.nombre} con {cita.especialista.nombre}'
-    return cita.servicio.nombre
+        return f'{cita.servicios_texto} con {cita.especialista.nombre}'
+    return cita.servicios_texto
 
 
 def resumen_cita(cita):
@@ -57,7 +57,7 @@ def push_dueno_nueva_cita(cita):
 
 def push_dueno_cita_modificada(cita):
     return 'Cita modificada', (
-        f'{cita.cliente.nombre} la movió al {fecha_corta(cita.fecha_hora)} · {cita.servicio.nombre}'
+        f'{cita.cliente.nombre} la movió al {fecha_corta(cita.fecha_hora)} · {cita.servicios_texto}'
     )
 
 
@@ -67,14 +67,14 @@ def push_dueno_cita_cancelada(cita):
 
 def push_dueno_abono_vencido(cita):
     return 'Abono vencido', (
-        f'{cita.cliente.nombre} no ha pagado el abono · {cita.servicio.nombre}, '
+        f'{cita.cliente.nombre} no ha pagado el abono · {cita.servicios_texto}, '
         f'{fecha_corta(cita.fecha_hora, con_hora=False)}'
     )
 
 
 def push_dueno_comprobante(cita):
     return 'Comprobante recibido', (
-        f'{cita.cliente.nombre} envió su comprobante · {cita.servicio.nombre}, '
+        f'{cita.cliente.nombre} envió su comprobante · {cita.servicios_texto}, '
         f'{fecha_corta(cita.fecha_hora, con_hora=False)}'
     )
 

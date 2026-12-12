@@ -58,7 +58,7 @@
                         <div class="col-md-6">
                             <p class="mb-2">
                                 <strong><i class="bi bi-scissors"></i> Servicio:</strong><br>
-                                {{ cita.servicio.nombre }}
+                                {{ cita.servicios_texto }}
                             </p>
                             <p class="mb-2">
                                 <strong><i class="bi bi-calendar3"></i> Fecha:</strong><br>
@@ -76,7 +76,7 @@
                             </p>
                             <p class="mb-2">
                                 <strong><i class="bi bi-currency-dollar"></i> Precio:</strong><br>
-                                {{ cita.servicio.precio|pesos }}
+                                {{ cita.precio_total|pesos }}
                             </p>
                             <p class="mb-2">
                                 <strong><i class="bi bi-tag"></i> Estado:</strong><br>

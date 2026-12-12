@@ -137,7 +137,7 @@
                 <span class="appt__time">{{ cita.fecha_hora|date:"g:i" }}<small>{{ cita.fecha_hora|date:"a" }}</small></span>
                 <div>
                     <span class="appt__name">{{ cita.cliente.nombre }}</span>
-                    <span class="appt__meta">{{ cita.servicio.nombre }}{% if cita.especialista %} · {{ cita.especialista.nombre }}{% endif %} · {{ cita.servicio.precio|pesos }}</span>
+                    <span class="appt__meta">{{ cita.servicios_texto }}{% if cita.especialista %} · {{ cita.especialista.nombre }}{% endif %} · {{ cita.precio_total|pesos }}</span>
                     <span class="appt__meta d-block">{{ cita.cliente.telefono }}</span>
                 </div>
                 {% if cita.estado == 'confirmada' %}
@@ -176,7 +176,7 @@
                     <span class="appt__time" style="font-size: .875rem;">{{ cita.fecha_hora|date:"D" }}<small>{{ cita.fecha_hora|date:"j M" }}</small></span>
                     <div>
                         <span class="appt__name">{{ cita.cliente.nombre }}</span>
-                        <span class="appt__meta">{{ cita.servicio.nombre }} · {{ cita.fecha_hora|hora }}</span>
+                        <span class="appt__meta">{{ cita.servicios_texto }} · {{ cita.fecha_hora|hora }}</span>
                     </div>
                     {% if cita.estado == 'confirmada' %}
                         <span class="fa-status fa-status--confirmed">Confirmada</span>
@@ -207,7 +207,7 @@
                     <span class="appt__time" style="font-size: .8125rem;">{{ abono.monto|pesos }}</span>
                     <div>
                         <span class="appt__name">{{ abono.cita.cliente.nombre }}</span>
-                        <span class="appt__meta">{{ abono.cita.servicio.nombre }} · {{ abono.metodo_pago }}</span>
+                        <span class="appt__meta">{{ abono.cita.servicios_texto }} · {{ abono.metodo_pago }}</span>
                     </div>
                     <span class="fa-status fa-status--pending">Por revisar</span>
                 </li>

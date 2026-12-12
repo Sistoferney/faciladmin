@@ -3,7 +3,7 @@
 Campo "¿Cuánto recibiste?" al confirmar un pago (dentro del <form>).
 Variable: abono. Se prellena con lo que reportó el cliente o con el abono exigido.
 {% endcomment %}
-{% with precio=abono.cita.servicio.precio %}
+{% with precio=abono.cita.precio_total %}
 <div class="mb-3 text-start">
     <label class="form-label fw-bold" for="monto_pagado_{{ abono.id }}">¿Cuánto recibiste?</label>
     <div class="input-group">

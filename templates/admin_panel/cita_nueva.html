@@ -32,17 +32,31 @@
                     </div>
 
                     <div class="mb-3">
-                        <label for="servicio" class="form-label">Servicio</label>
-                        <select class="form-select" id="servicio" name="servicio" required>
-                            <option value="">Selecciona un servicio</option>
-                            {% for servicio in servicios %}
-                            <option value="{{ servicio.id }}"
-                                    data-abono="{% if servicio.requiere_pago_abono %}{{ servicio.precio_abono|pesos }}{% endif %}"
-                                    {% if form.servicio == servicio.id|stringformat:'s' %}selected{% endif %}>
-                                {{ servicio.nombre }} · {{ servicio.duracion_minutos }} min · {{ servicio.precio|pesos }}
-                            </option>
-                            {% endfor %}
-                        </select>
+                        <label class="form-label">Servicios</label>
+                        <!-- Uno o varios (paquete, uno tras otro con la misma persona) -->
+                        <div id="lista-servicios" class="d-grid gap-2"></div>
+                        <template id="fila-servicio">
+                            <div class="d-flex gap-2 fila-servicio">
+                                <select class="form-select" name="servicio">
+                                    <option value="">Selecciona un servicio</option>
+                                    {% for servicio in servicios %}
+                                    <option value="{{ servicio.id }}"
+                                            data-duracion="{{ servicio.duracion_minutos }}"
+                                            data-precio="{{ servicio.precio|floatformat:0 }}"
+                                            data-abono="{% if servicio.requiere_pago_abono %}{{ servicio.precio_abono|floatformat:0 }}{% else %}0{% endif %}">
+                                        {{ servicio.nombre }} · {{ servicio.duracion_minutos }} min · {{ servicio.precio|pesos }}
+                                    </option>
+                                    {% endfor %}
+                                </select>
+                                <button type="button" class="btn btn-outline-secondary" data-quitar title="Quitar este servicio" aria-label="Quitar este servicio">
+                                    <i class="bi bi-x-lg"></i>
+                                </button>
+                            </div>
+                        </template>
+                        <button type="button" class="btn btn-sm btn-link px-0 mt-1" id="agregar-servicio">
+                            <i class="bi bi-plus-circle"></i> Agregar otro servicio
+                        </button>
+                        <div id="total-paquete" class="form-text" hidden></div>
                         <!-- Lo que se le hizo la última vez en este servicio -->
                         <div id="ultima-vez" class="alert alert-light border py-2 small mt-2 mb-0" hidden>
                             <div class="text-muted"><i class="bi bi-clock-history"></i> Última vez (<span data-cuando></span>)</div>
@@ -118,20 +132,72 @@
 
 {% block extra_js %}
 {{ especialistas|json_script:"datos-especialistas" }}
+{{ form.servicios|json_script:"servicios-elegidos" }}
 <script>
 (function () {
     const ESPECIALISTAS = JSON.parse(document.getElementById('datos-especialistas').textContent);
     const selectEspecialista = document.getElementById('especialista');
     let especialistaElegido = "{{ form.especialista|escapejs }}";
 
-    // Solo quienes hacen el servicio elegido
+    // ---- Servicios: uno o varios (paquete) ----
+    const MAX_SERVICIOS = {{ max_servicios_paquete }};
+    const listaServicios = document.getElementById('lista-servicios');
+    const plantillaFila = document.getElementById('fila-servicio');
+    const botonAgregar = document.getElementById('agregar-servicio');
+
+    function opcionesElegidas() {
+        const vistos = new Set();
+        return [...listaServicios.querySelectorAll('select')]
+            .map((s) => s.selectedOptions[0])
+            .filter((o) => o && o.value && !vistos.has(o.value) && vistos.add(o.value));
+    }
+    function idsServicios() {
+        return opcionesElegidas().map((o) => Number(o.value));
+    }
+    function pesos(valor) {
+        return '$' + Math.round(valor).toLocaleString('es-CO');
+    }
+    function duracionTexto(minutos) {
+        const h = Math.floor(minutos / 60), m = minutos % 60;
+        return !h ? `${m} min` : (m ? `${h} h ${m} min` : `${h} h`);
+    }
+    function actualizarFilas() {
+        const filas = listaServicios.querySelectorAll('.fila-servicio');
+        filas.forEach((f) => { f.querySelector('[data-quitar]').hidden = filas.length < 2; });
+        filas.forEach((f, i) => { f.querySelector('select').required = i === 0; });
+        botonAgregar.hidden = filas.length >= MAX_SERVICIOS;
+        const elegidas = opcionesElegidas();
+        const total = document.getElementById('total-paquete');
+        total.hidden = elegidas.length < 2;
+        const minutos = elegidas.reduce((t, o) => t + Number(o.dataset.duracion), 0);
+        const precio = elegidas.reduce((t, o) => t + Number(o.dataset.precio), 0);
+        total.textContent = `Total: ${elegidas.length} servicios · ${duracionTexto(minutos)} · ${pesos(precio)}`;
+    }
+    function alCambiarServicios() {
+        actualizarFilas();
+        llenarEspecialistas();
+        cargarHoras();
+        mostrarUltimaVez();
+    }
+    function agregarFila(valor) {
+        const fila = plantillaFila.content.firstElementChild.cloneNode(true);
+        const select = fila.querySelector('select');
+        select.value = valor || '';
+        select.addEventListener('change', alCambiarServicios);
+        fila.querySelector('[data-quitar]').addEventListener('click', () => { fila.remove(); alCambiarServicios(); });
+        listaServicios.appendChild(fila);
+        return select;
+    }
+    botonAgregar.addEventListener('click', () => { agregarFila('').focus(); actualizarFilas(); });
+
+    // Solo quienes hacen todos los servicios elegidos (un paquete lo atiende una persona)
     function llenarEspecialistas() {
         if (!selectEspecialista) {
             return;
         }
-        const servicioId = Number(document.getElementById('servicio').value);
+        const ids = idsServicios();
         selectEspecialista.length = 1;
-        ESPECIALISTAS.filter((e) => !e.servicios.length || e.servicios.includes(servicioId))
+        ESPECIALISTAS.filter((e) => !e.servicios.length || ids.every((id) => e.servicios.includes(id)))
             .forEach((e) => selectEspecialista.add(new Option(e.nombre, e.id, false, String(e.id) === especialistaElegido)));
     }
     function paramEspecialista() {
@@ -153,7 +219,6 @@
     const estadoCliente = document.getElementById('estado-cliente');
     const grupoNombre = document.getElementById('grupo-nombre');
     const nombre = document.getElementById('nombre');
-    const servicio = document.getElementById('servicio');
     const fecha = document.getElementById('fecha');
     const hora = document.getElementById('hora');
     const horaLibre = document.getElementById('hora_libre');
@@ -199,7 +264,7 @@
 
     function mostrarUltimaVez() {
         const caja = document.getElementById('ultima-vez');
-        const ultima = ultimasObservaciones[servicio.value];
+        const ultima = ultimasObservaciones[idsServicios()[0]];
         caja.hidden = !ultima;
         if (ultima) {
             caja.querySelector('[data-cuando]').textContent = ultima.fecha + (ultima.especialista ? `, con ${ultima.especialista}` : '');
@@ -253,13 +318,13 @@
     // ---- Horas libres para el servicio y la fecha ----
     async function cargarHoras() {
         avisoHora.hidden = true;
-        if (!servicio.value || !fecha.value) {
+        if (!idsServicios().length || !fecha.value) {
             hora.innerHTML = '<option value="">Elige el servicio</option>';
             return;
         }
         hora.innerHTML = '<option value="">Cargando…</option>';
         try {
-            const respuesta = await fetch(`${URL_HORARIOS}?servicio=${servicio.value}&fecha=${fecha.value}${paramEspecialista()}`, { credentials: 'same-origin' });
+            const respuesta = await fetch(`${URL_HORARIOS}?servicio=${idsServicios().join(',')}&fecha=${fecha.value}${paramEspecialista()}`, { credentials: 'same-origin' });
             const datos = await respuesta.json();
             const horarios = datos.horarios || [];
             hora.innerHTML = '';
@@ -269,7 +334,7 @@
             horarios.forEach((h) => hora.add(new Option(hora12(h), h, false, h === horaElegida)));
             if (horaElegida && !horarios.includes(horaElegida) && !forzar.checked) {
                 avisoHora.querySelector('[data-texto]').textContent =
-                    `A las ${hora12(horaElegida)} no cabe este servicio (se cruza con otra cita, un bloqueo, el almuerzo o el horario). Elige otra hora.`;
+                    `A las ${hora12(horaElegida)} no cabe esta cita (se cruza con otra cita, un bloqueo, el almuerzo o el horario). Elige otra hora.`;
                 botonDeTodasFormas.textContent = `Agendarla a las ${hora12(horaElegida)} de todas formas`;
                 avisoHora.hidden = false;
                 hora.selectedIndex = -1;
@@ -280,7 +345,6 @@
         actualizarAbono();
     }
     hora.addEventListener('change', () => { horaElegida = hora.value; avisoHora.hidden = true; actualizarAbono(); });
-    servicio.addEventListener('change', () => { llenarEspecialistas(); cargarHoras(); mostrarUltimaVez(); });
     if (selectEspecialista) {
         selectEspecialista.addEventListener('change', () => { especialistaElegido = selectEspecialista.value; cargarHoras(); });
     }
@@ -288,13 +352,13 @@
 
     // ---- Anticipo: solo si el servicio lo lleva y faltan al menos 2 días ----
     function actualizarAbono() {
-        const opcion = servicio.selectedOptions[0];
-        const monto = opcion ? opcion.dataset.abono : '';
+        // Paquete: la suma del abono de cada servicio que lo pide
+        const monto = opcionesElegidas().reduce((t, o) => t + Number(o.dataset.abono), 0);
         grupoAbono.hidden = !monto;
         if (!monto) {
             return;
         }
-        document.getElementById('monto-abono').textContent = monto;
+        document.getElementById('monto-abono').textContent = pesos(monto);
         const inicio = fecha.value && horaActual() ? new Date(`${fecha.value}T${horaActual()}`) : null;
         const conMargen = inicio && (inicio - Date.now()) > DIAS_MINIMOS_ABONO * 24 * 3600 * 1000;
         if (inicio && !conMargen) {
@@ -309,6 +373,9 @@
         }
     }
 
+    const elegidos = JSON.parse(document.getElementById('servicios-elegidos').textContent);
+    (elegidos.length ? elegidos : ['']).forEach((id) => agregarFila(id));
+    actualizarFilas();
     buscarCliente();
     llenarEspecialistas();
     aplicarForzar();

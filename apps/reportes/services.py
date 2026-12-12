@@ -42,10 +42,10 @@ class ReporteService:
 
         # Ingresos estimados
         ingresos_completados = sum(
-            cita.servicio.precio for cita in citas.filter(estado='completada')
+            cita.precio_total for cita in citas.filter(estado='completada')
         )
         ingresos_potenciales = sum(
-            cita.servicio.precio for cita in citas.filter(estado__in=['pendiente_abono', 'confirmada'])
+            cita.precio_total for cita in citas.filter(estado__in=['pendiente_abono', 'confirmada'])
         )
 
         # Clientes recurrentes (3 o más citas)

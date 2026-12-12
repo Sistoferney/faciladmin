@@ -42,7 +42,7 @@ def _guardar(request, negocio, foto):
 
 def _avisos_de(cita, antes):
     """Avisos de una cita comparada con como estaba en la visita anterior"""
-    servicio = cita.servicio.nombre
+    servicio = cita.servicios_texto
     ahora = _estado(cita)
 
     if antes is None:

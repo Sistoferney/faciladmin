@@ -66,7 +66,7 @@
 
                             <p class="mb-2">
                                 <strong><i class="bi bi-scissors me-2 text-primary"></i>Servicio:</strong><br>
-                                {{ cita.servicio.nombre }}
+                                {{ cita.servicios_texto }}
                             </p>
 
                             {% if cita.especialista %}
@@ -93,7 +93,7 @@
 
                             <p class="mb-2">
                                 <strong><i class="bi bi-cash me-2 text-primary"></i>Precio:</strong><br>
-                                {{ cita.servicio.precio|pesos }}
+                                {{ cita.precio_total|pesos }}
                             </p>
 
                             {% if negocio.es_a_domicilio and cita.cliente.direccion %}

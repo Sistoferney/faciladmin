@@ -125,7 +125,7 @@ class Cliente(models.Model):
         citas_completadas = self.citas.filter(estado='completada')
 
         self.total_citas = citas_completadas.count()
-        self.total_gastado = sum(cita.servicio.precio for cita in citas_completadas)
+        self.total_gastado = sum(cita.precio_total for cita in citas_completadas)
 
         ultima_cita = citas_completadas.order_by('-fecha_hora').first()
         if ultima_cita:

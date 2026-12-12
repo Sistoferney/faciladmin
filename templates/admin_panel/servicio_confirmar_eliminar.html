@@ -51,7 +51,7 @@
 
                 <div class="alert alert-danger mb-4">
                     <i class="bi bi-exclamation-circle"></i>
-                    {% if servicio.citas.exists %}
+                    {% if servicio.citas.exists or servicio.citas_extra.exists %}
                         <strong>Este servicio tiene {{ servicio.citas.count }} cita(s).</strong>
                         No se borra: se desactiva. Deja de aparecer para reservar, se conserva el
                         historial de citas y puedes volver a activarlo editándolo.
@@ -67,7 +67,7 @@
                             <i class="bi bi-arrow-left"></i> Cancelar
                         </a>
                         <button type="submit" class="btn btn-danger">
-                            <i class="bi bi-trash"></i> {% if servicio.citas.exists %}Sí, desactivar servicio{% else %}Sí, Eliminar Servicio{% endif %}
+                            <i class="bi bi-trash"></i> {% if servicio.citas.exists or servicio.citas_extra.exists %}Sí, desactivar servicio{% else %}Sí, Eliminar Servicio{% endif %}
                         </button>
                     </div>
                 </form>

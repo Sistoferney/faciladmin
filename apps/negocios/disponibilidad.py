@@ -64,9 +64,47 @@ def tiene_varios_especialistas(negocio):
     return negocio.especialistas.filter(esta_activo=True).count() >= MINIMO_ESPECIALISTAS
 
 
+def como_lista(servicio):
+    """Un servicio, una lista de servicios (paquete) o None -> lista"""
+    if servicio is None:
+        return []
+    return list(servicio) if isinstance(servicio, (list, tuple)) else [servicio]
+
+
+# Servicios que se pueden juntar en una misma cita
+MAX_SERVICIOS_PAQUETE = 6
+
+
+def servicios_de_peticion(negocio, valor, solo_activos=True):
+    """
+    Servicios pedidos como "3" o "3,5" (paquete), en el orden del negocio.
+    Lista vacía si falta alguno o no es del negocio.
+    """
+    from apps.servicios.models import Servicio
+
+    ids = list(dict.fromkeys(int(x) for x in str(valor or '').split(',') if x.strip().isdigit()))
+    if not ids or len(ids) > MAX_SERVICIOS_PAQUETE:
+        return []
+    servicios = Servicio.objects.filter(negocio=negocio, id__in=ids)
+    if solo_activos:
+        servicios = servicios.filter(esta_activo=True)
+    servicios = list(servicios.select_related('negocio').order_by('orden', 'nombre'))
+    return servicios if len(servicios) == len(ids) else []
+
+
+def duracion_de(servicio):
+    """Minutos de un servicio o de un paquete (uno tras otro)"""
+    return sum(s.duracion_minutos for s in como_lista(servicio))
+
+
 def especialistas_para(negocio, servicio=None):
-    """Especialistas activos que hacen el servicio (todos si no se indica)"""
-    return [e for e in especialistas_activos(negocio) if servicio is None or e.hace_servicio(servicio)]
+    """
+    Especialistas activos que hacen el servicio (todos si no se indica).
+    Con un paquete (lista de servicios), los que hacen todos: un paquete lo
+    atiende una sola persona.
+    """
+    servicios = como_lista(servicio)
+    return [e for e in especialistas_activos(negocio) if all(e.hace_servicio(s) for s in servicios)]
 
 
 def horario_especialista(especialista, fecha):
@@ -287,7 +325,7 @@ def esta_disponible(negocio, fecha_hora, duracion_minutos, excluir_cita_id=None,
     )
 
 
-def resolver_especialista(negocio, fecha_hora, servicio, eleccion=None, excluir_cita_id=None):
+def resolver_especialista(negocio, fecha_hora, servicio, eleccion=None, excluir_cita_id=None, duracion=None):
     """
     Valida el horario y decide quién atiende. Retorna (disponible, especialista).
 
@@ -296,8 +334,11 @@ def resolver_especialista(negocio, fecha_hora, servicio, eleccion=None, excluir_
     - Varios especialistas: `eleccion` es el id del elegido (debe hacer el
       servicio y estar libre) o vacío / 'cualquiera' ("me da igual": se asigna
       el libre con menos citas ese día).
+
+    `servicio` puede ser un paquete (lista); la duración es la suma, salvo que
+    se indique (al mover una cita se usa la suya).
     """
-    duracion = servicio.duracion_minutos
+    duracion = duracion or duracion_de(servicio)
     if not tiene_varios_especialistas(negocio):
         activos = especialistas_activos(negocio)
         disponible = esta_disponible(negocio, fecha_hora, duracion, excluir_cita_id)

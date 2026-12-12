@@ -12,6 +12,11 @@ from apps.servicios.models import Servicio
 from datetime import timedelta
 
 
+def monto_abono_de(servicios):
+    """Abono de un paquete: suma del abono de cada servicio que lo pide"""
+    return sum((s.precio_abono for s in servicios if s.requiere_pago_abono), 0)
+
+
 class Cita(models.Model):
     """
     Modelo de citas/reservas
@@ -54,6 +59,11 @@ class Cita(models.Model):
         on_delete=models.PROTECT,
         related_name='citas',
         verbose_name='Servicio'
+    )
+    # Paquete: otros servicios de la misma cita, uno tras otro con la misma
+    # persona. `servicio` es el primero; la duración ya incluye todos.
+    servicios_extra = models.ManyToManyField(
+        Servicio, related_name='citas_extra', blank=True, verbose_name='Servicios adicionales',
     )
 
     # RF-17: Fecha y hora de la cita
@@ -134,7 +144,7 @@ class Cita(models.Model):
         ]
 
     def __str__(self):
-        return f"{self.cliente.nombre} - {self.servicio.nombre} - {timezone.localtime(self.fecha_hora).strftime('%d/%m/%Y %H:%M')}"
+        return f"{self.cliente.nombre} - {self.servicios_texto} - {timezone.localtime(self.fecha_hora).strftime('%d/%m/%Y %H:%M')}"
 
     def clean(self):
         """
@@ -220,9 +230,33 @@ class Cita(models.Model):
         return getattr(self, 'abono', None) is not None
 
     @property
+    def servicios(self):
+        """Todos los servicios de la cita: el principal y, en un paquete, los demás"""
+        extras = sorted(self.servicios_extra.all(), key=lambda s: (s.orden, s.nombre)) if self.pk else []
+        return [self.servicio] + extras
+
+    @property
+    def es_paquete(self):
+        return len(self.servicios) > 1
+
+    @property
+    def servicios_texto(self):
+        """"Manicure + Pedicure" (o solo el nombre del servicio)"""
+        return ' + '.join(s.nombre for s in self.servicios)
+
+    @property
+    def precio_total(self):
+        return sum((s.precio for s in self.servicios), 0)
+
+    @property
+    def requiere_pago_abono(self):
+        """Algún servicio de la cita pide abono"""
+        return any(s.requiere_pago_abono for s in self.servicios)
+
+    @property
     def monto_abono(self):
-        """Obtiene el monto de abono requerido"""
-        return self.servicio.precio_abono
+        """Abono requerido: la suma del abono de cada servicio que lo pide"""
+        return monto_abono_de(self.servicios)
 
     @property
     def monto_pagado(self):
@@ -236,7 +270,7 @@ class Cita(models.Model):
         Lo que falta por cobrar en el local: precio actual del servicio menos lo
         pagado. Nunca negativo (si pagó de más, p. ej. propina, queda en 0).
         """
-        return max(self.servicio.precio - self.monto_pagado, 0)
+        return max(self.precio_total - self.monto_pagado, 0)
 
     @property
     def pagado_completo(self):

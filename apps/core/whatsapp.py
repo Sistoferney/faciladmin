@@ -37,7 +37,7 @@ def enlace_cliente_a_negocio(cita):
     fecha = timezone.localtime(cita.fecha_hora)
     texto = (
         f'Hola {cita.negocio.nombre}, tengo una duda sobre mi cita de '
-        f'{cita.servicio.nombre} del {fecha.strftime("%d/%m/%Y")} {a_la_hora(fecha)}.'
+        f'{cita.servicios_texto} del {fecha.strftime("%d/%m/%Y")} {a_la_hora(fecha)}.'
     )
     return enlace_whatsapp(contacto_negocio(cita.negocio), texto)
 
@@ -48,7 +48,7 @@ def enlace_negocio_a_cliente(cita):
     fecha = timezone.localtime(cita.fecha_hora)
     texto = (
         f'Hola {cita.cliente.nombre}, te escribimos de {cita.negocio.nombre} sobre tu cita de '
-        f'{cita.servicio.nombre} del {fecha.strftime("%d/%m/%Y")} {a_la_hora(fecha)}.'
+        f'{cita.servicios_texto} del {fecha.strftime("%d/%m/%Y")} {a_la_hora(fecha)}.'
     )
     return enlace_whatsapp(cita.cliente.telefono, texto)
 
@@ -63,7 +63,7 @@ def enlace_comprobante(cita):
     monto = f'{abono.monto:,.0f}'.replace(',', '.')  # 20000 -> 20.000
     texto = (
         f'Hola {cita.negocio.nombre}, te envío el comprobante del abono de '
-        f'${monto} para mi cita de {cita.servicio.nombre} del '
+        f'${monto} para mi cita de {cita.servicios_texto} del '
         f'{fecha.strftime("%d/%m/%Y")} {a_la_hora(fecha)}.'
     )
     return enlace_whatsapp(contacto_negocio(cita.negocio), texto)
